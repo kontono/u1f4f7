@@ -285,7 +285,7 @@ flowchart LR
 | Milestone | Outcome | Status |
 |---|---|---|
 | M0 | Foundations are ready | In progress |
-| M1 | A trivial app deploys through the full pipeline | Not started |
+| M1 | A trivial app deploys through the full pipeline | In progress |
 | M2 | An uploaded photo is processed automatically | Not started |
 | M3 | Photos and collections can be managed | Not started |
 | M4 | The public site is live | Not started |
@@ -295,7 +295,7 @@ flowchart LR
 ### M0: Foundations
 - [x] M0-1 Review and approve this specification
 - [ ] M0-2 Resolve the open questions in section 8
-- [~] M0-3 Create the public GitHub repo and monorepo with linting, type checks, and tests
+- [x] M0-3 Create the public GitHub repo and monorepo with linting, type checks, and tests
 - [ ] M0-4 Set up AWS accounts, admin access with MFA, and budget alerts
 - [ ] M0-5 Check Lambda concurrency quotas (new accounts can start low) and request increases
 - [ ] M0-6 Validate the monthly cost estimate
@@ -306,7 +306,7 @@ flowchart LR
 - [ ] M1-2 Placeholder Astro site on Lambda behind CloudFront, with HTTPS
 - [ ] M1-3 Placeholder API and admin app behind CloudFront
 - [ ] M1-4 GitHub OIDC deployment roles
-- [ ] M1-5 Pull request checks
+- [~] M1-5 Pull request checks (CDK diff to be added with AWS access)
 - [ ] M1-6 Staging deploy, smoke test, approval, and production deploy
 
 ### M2: Image pipeline
