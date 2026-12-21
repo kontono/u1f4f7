@@ -1,0 +1,115 @@
+import { Duration, Stack } from "aws-cdk-lib";
+import {
+  AllowedMethods,
+  CacheCookieBehavior,
+  CachePolicy,
+  CacheHeaderBehavior,
+  CacheQueryStringBehavior,
+  Distribution,
+  HttpVersion,
+  OriginRequestPolicy,
+  PriceClass,
+  ResponseHeadersPolicy,
+  ViewerProtocolPolicy,
+} from "aws-cdk-lib/aws-cloudfront";
+import {
+  FunctionUrlOrigin,
+  S3BucketOrigin,
+} from "aws-cdk-lib/aws-cloudfront-origins";
+import {
+  Code,
+  FunctionUrlAuthType,
+  LayerVersion,
+} from "aws-cdk-lib/aws-lambda";
+import {
+  BucketDeployment,
+  CacheControl,
+  Source,
+} from "aws-cdk-lib/aws-s3-deployment";
+import { Construct } from "constructs";
+import { NodeFunction } from "./node-function.ts";
+import { StaticBucket } from "./static-bucket.ts";
+
+/** AWS-published layer that lets a normal web server run on Lambda (v1.1.0). */
+const WEB_ADAPTER_LAYER = "753240598075:layer:LambdaAdapterLayerArm64:30";
+
+/** The Astro site: rendered by Lambda, cached and served by CloudFront. */
+export class PublicSite extends Construct {
+  readonly url: string;
+
+  constructor(scope: Construct, id: string, props: { artifact: string }) {
+    super(scope, id);
+
+    const server = new NodeFunction(this, "Server", {
+      code: Code.fromAsset(props.artifact),
+      handler: "run.sh",
+      layers: [
+        LayerVersion.fromLayerVersionArn(
+          this,
+          "WebAdapter",
+          `arn:aws:lambda:${Stack.of(this).region}:${WEB_ADAPTER_LAYER}`,
+        ),
+      ],
+      environment: {
+        AWS_LAMBDA_EXEC_WRAPPER: "/opt/bootstrap",
+        AWS_LWA_PORT: "8080",
+        HOST: "127.0.0.1",
+        PORT: "8080",
+      },
+    });
+    const serverUrl = server.addFunctionUrl({
+      authType: FunctionUrlAuthType.AWS_IAM,
+    });
+
+    const assets = new StaticBucket(this, "Assets");
+    const assetBehavior = {
+      origin: S3BucketOrigin.withOriginAccessControl(assets),
+      viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+      cachePolicy: CachePolicy.CACHING_OPTIMIZED,
+      responseHeadersPolicy: ResponseHeadersPolicy.SECURITY_HEADERS,
+    };
+
+    const distribution = new Distribution(this, "Cdn", {
+      comment: `${Stack.of(this).stackName} public site`,
+      httpVersion: HttpVersion.HTTP2_AND_3,
+      priceClass: PriceClass.PRICE_CLASS_100,
+      defaultBehavior: {
+        origin: FunctionUrlOrigin.withOriginAccessControl(serverUrl),
+        viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+        allowedMethods: AllowedMethods.ALLOW_GET_HEAD,
+        // Pages are identical for every visitor, so cookies, headers, and query
+        // strings are left out of the cache key to keep the hit rate high.
+        cachePolicy: new CachePolicy(this, "PageCache", {
+          minTtl: Duration.seconds(0),
+          defaultTtl: Duration.days(1),
+          maxTtl: Duration.days(365),
+          cookieBehavior: CacheCookieBehavior.none(),
+          headerBehavior: CacheHeaderBehavior.none(),
+          queryStringBehavior: CacheQueryStringBehavior.none(),
+          enableAcceptEncodingBrotli: true,
+          enableAcceptEncodingGzip: true,
+        }),
+        originRequestPolicy: OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+        responseHeadersPolicy: ResponseHeadersPolicy.SECURITY_HEADERS,
+      },
+      additionalBehaviors: {
+        "/_astro/*": assetBehavior,
+        "/favicon.svg": assetBehavior,
+      },
+    });
+
+    const deployment = new BucketDeployment(this, "DeployAssets", {
+      sources: [Source.asset(`${props.artifact}/client`)],
+      destinationBucket: assets,
+      cacheControl: [CacheControl.maxAge(Duration.days(1))],
+      // Keep old files: cached pages may still refer to them.
+      prune: false,
+      distribution,
+      distributionPaths: ["/*"],
+    });
+    // Clear cached pages only after the new server is live.
+    deployment.node.addDependency(server);
+
+    this.url = `https://${distribution.distributionDomainName}`;
+  }
+}
