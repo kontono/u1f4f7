@@ -1,0 +1,5 @@
+bun.lock
+dist/
+.astro/
+cdk.out/
+SPEC.md

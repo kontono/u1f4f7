@@ -1,0 +1,6 @@
+[install]
+exact = true
+
+[run]
+# Run CLI tools (astro, eslint, tsc) on Bun even when they ask for Node.
+bun = true

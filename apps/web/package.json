@@ -1,0 +1,21 @@
+{
+  "name": "@u1f4f7/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "start": "bun dist/server/entry.mjs",
+    "typecheck": "astro check"
+  },
+  "dependencies": {
+    "@astrojs/node": "11.2.1",
+    "@u1f4f7/core": "workspace:*",
+    "astro": "7.5.2"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@types/bun": "catalog:",
+    "typescript": "catalog:"
+  }
+}
