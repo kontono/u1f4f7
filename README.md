@@ -6,7 +6,7 @@ A minimalist photography site and CMS on AWS. `U+1F4F7` is the Unicode code poin
 
 ## Development
 
-Requires [Bun](https://bun.com) 1.5 or later.
+Requires [Bun](https://bun.com) 1.5 or later, and Docker for the local database.
 
 ```bash
 bun install
@@ -19,7 +19,9 @@ bun run dev
 | Admin       | http://localhost:3000            |
 | API         | http://localhost:3001/api/health |
 
-`bun run check` runs formatting, lint, type checks, and tests. `bun run synth` builds the apps and generates the CloudFormation template from `infra/`, without needing AWS credentials. `bun run test:integration` tests the database code against DynamoDB Local, which needs Docker; `docker compose down` stops it.
+Uploads and image processing work locally too, without AWS. Files go to a temporary folder, and the database is emptied when its container stops.
+
+`bun run check` runs formatting, lint, type checks, and tests. `bun run synth` builds the apps and generates the CloudFormation template from `infra/`, without needing AWS credentials. `bun run test:integration` tests the database code and API against DynamoDB Local; `docker compose down` stops it.
 
 ## Deployment
 
@@ -46,7 +48,7 @@ aws cognito-idp admin-create-user --user-pool-id <UserPoolId> --username <email>
 Cognito emails a temporary password. After the first sign-in, choose **Add a passkey**, sign out, and sign in with the passkey to check that it works. Then replace the password with a random one, so that only the passkey works:
 
 ```bash
-aws cognito-idp admin-set-user-password --user-pool-id <UserPoolId> --username <email> --password "$(openssl rand -base64 48)aA1!" --permanent
+aws cognito-idp admin-set-user-password --user-pool-id <UserPoolId> --username <email> --password "$(openssl rand -base64 48)aA1." --permanent
 ```
 
 If the passkey is ever lost, use the same command to set a known password, sign in, and add a new passkey.

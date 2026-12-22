@@ -1,8 +1,6 @@
 import { z } from "zod";
 import { collectionIdSchema } from "./collection.ts";
-
-/** The file types an admin can upload (PHO-1). */
-export const UPLOAD_TYPES = ["image/jpeg", "image/png", "image/tiff"] as const;
+import { UPLOAD_TYPES } from "./image.ts";
 
 const title = z.string().trim().max(200);
 const caption = z.string().trim().max(2000);

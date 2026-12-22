@@ -1,5 +1,8 @@
 /** How image files are named and sized. The processor writes them; the site links to them. */
 
+/** The file types an admin can upload (PHO-1). */
+export const UPLOAD_TYPES = ["image/jpeg", "image/png", "image/tiff"] as const;
+
 /** The largest file an admin can upload (PHO-1). */
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 

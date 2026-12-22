@@ -113,6 +113,16 @@ test("uploads are queued, and set aside after three failed attempts", () => {
   });
 });
 
+test("browsers can only upload from the admin site", () => {
+  const rules = Object.values(template.findResources("AWS::S3::Bucket"))
+    .map((bucket) => bucket.Properties.CorsConfiguration?.CorsRules)
+    .filter(Boolean);
+
+  expect(rules).toHaveLength(1);
+  expect(rules[0]).toMatchObject([{ AllowedMethods: ["POST"] }]);
+  expect(JSON.stringify(rules[0][0].AllowedOrigins)).toContain("AdminAppCdn");
+});
+
 test("photo processing can't use up the account's Lambda capacity", () => {
   template.hasResourceProperties("AWS::Lambda::EventSourceMapping", {
     BatchSize: 1,

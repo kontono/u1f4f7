@@ -11,15 +11,23 @@ export const collectionIdSchema = z.union([
   z.uuid(),
 ]);
 
+const title = z.string().trim().min(1).max(200);
+const status = z.enum(["draft", "published"]);
+
+export const newCollectionSchema = z.strictObject({ title });
+export type NewCollection = z.infer<typeof newCollectionSchema>;
+
+export const collectionStatusSchema = z.strictObject({ status });
+
 export const collectionSchema = z.object({
   id: collectionIdSchema,
-  title: z.string().trim().min(1).max(200),
+  title,
   slug: z
     .string()
     .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
     .max(100),
   description: z.string().trim().max(2000),
-  status: z.enum(["draft", "published"]),
+  status,
   createdAt: z.iso.datetime(),
 });
 export type Collection = z.infer<typeof collectionSchema>;

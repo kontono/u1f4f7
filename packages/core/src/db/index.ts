@@ -1,5 +1,5 @@
 export { createDb } from "./client.ts";
-export { CollectionStore } from "./collections.ts";
+export { CollectionStore, FeaturedCollectionError } from "./collections.ts";
 export {
   CollectionNotFoundError,
   InvalidCursorError,

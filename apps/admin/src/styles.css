@@ -1,0 +1,228 @@
+:root {
+  color-scheme: light dark;
+  --text: light-dark(#1a1a1a, #ededed);
+  --muted: light-dark(#666, #a0a0a0);
+  --line: light-dark(#ddd, #383838);
+  --surface: light-dark(#f6f6f6, #202020);
+  --error: light-dark(#b3261e, #ff8a80);
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+  color: var(--text);
+  background: light-dark(#fff, #141414);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+main,
+header {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1rem 1.5rem;
+}
+
+.welcome {
+  padding-top: 20vh;
+  text-align: center;
+}
+
+header,
+.row,
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.account {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.brand {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+h1 {
+  margin: 0.5rem 0 1rem;
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+a {
+  color: inherit;
+}
+
+small {
+  color: var(--muted);
+}
+
+[role="alert"] {
+  margin: 0;
+  color: var(--error);
+}
+
+ul {
+  margin: 1.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--text);
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button.quiet {
+  padding: 0.2rem 0.5rem;
+  border-color: var(--line);
+  font-size: 0.875rem;
+}
+
+input:not([type="file"]),
+textarea {
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: none;
+}
+
+.row input {
+  flex: 1 1 14rem;
+  width: auto;
+}
+
+textarea {
+  display: block;
+  resize: vertical;
+}
+
+:focus-visible,
+.drop:focus-within {
+  outline: 2px solid light-dark(#0b57d0, #a8c7fa);
+  outline-offset: 2px;
+}
+
+.tag {
+  padding: 0.1rem 0.6rem;
+  border-radius: 1rem;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.collections li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.collections a {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 1.5rem;
+  padding: 2rem;
+  border: 2px dashed var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.dragging {
+  border-color: var(--text);
+  background: var(--surface);
+}
+
+/* Hidden from view but not from the keyboard or screen readers. */
+.drop input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.uploads li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.4rem 0;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 1.5rem;
+}
+
+.photo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.photo img,
+.pending {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  border-radius: 6px;
+  background: var(--surface) center / cover;
+  object-fit: cover;
+}
+
+.pending {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  text-align: center;
+}
+
+.photo form {
+  display: grid;
+  gap: 0.5rem;
+}

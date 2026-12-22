@@ -3,6 +3,8 @@ export const photoKey = (id: string) => ({ PK: `PHOTO#${id}`, SK: "META" });
 export const collectionKey = (id: string) => ({ PK: `COL#${id}`, SK: "META" });
 export const slugKey = (slug: string) => ({ PK: `SLUG#${slug}`, SK: "META" });
 
+export const SETTINGS_KEY = { PK: "SITE", SK: "SETTINGS" };
+
 /** "This photo is in this collection, at this position." */
 export const membership = (
   collectionId: string,

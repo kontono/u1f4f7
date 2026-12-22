@@ -44,7 +44,7 @@ export class AdminApp extends Construct {
   constructor(
     scope: Construct,
     id: string,
-    props: { artifact: string; apiDomain: string },
+    props: { artifact: string; apiDomain: string; images: IBucket },
   ) {
     super(scope, id);
 
@@ -70,6 +70,13 @@ export class AdminApp extends Construct {
         ],
       },
       additionalBehaviors: {
+        // The same files as on the public site, for previews.
+        "/images/*": {
+          origin: S3BucketOrigin.withOriginAccessControl(props.images),
+          viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+          cachePolicy: CachePolicy.CACHING_OPTIMIZED,
+          responseHeadersPolicy: ResponseHeadersPolicy.SECURITY_HEADERS,
+        },
         "/api/*": {
           origin: new HttpOrigin(props.apiDomain),
           viewerProtocolPolicy: ViewerProtocolPolicy.HTTPS_ONLY,

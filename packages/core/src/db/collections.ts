@@ -1,14 +1,28 @@
-import { type DynamoDBDocumentClient, GetCommand } from "@aws-sdk/lib-dynamodb";
+import {
+  type DynamoDBDocumentClient,
+  GetCommand,
+  paginateQuery,
+} from "@aws-sdk/lib-dynamodb";
 import {
   type Collection,
   collectionSchema,
   DEFAULT_COLLECTION_ID,
+  type NewCollection,
+  newCollectionSchema,
 } from "../collection.ts";
 import { topRank } from "../rank.ts";
-import { collectionKey, slugKey } from "./keys.ts";
+import { slugify } from "../slug.ts";
+import { collectionKey, SETTINGS_KEY, slugKey } from "./keys.ts";
 import { transact } from "./transaction.ts";
 
-/** Reads and writes collections. Managing them (COL-1 to COL-7) is M3-4. */
+/** Thrown when a change would leave a draft featured (COL-7). */
+export class FeaturedCollectionError extends Error {
+  override name = "FeaturedCollectionError";
+}
+
+const LIST = "COLLECTIONS";
+
+/** Reads and writes collections. Editing and ordering them is M3-4. */
 export class CollectionStore {
   constructor(
     private readonly db: DynamoDBDocumentClient,
@@ -27,28 +41,154 @@ export class CollectionStore {
     return Item && collectionSchema.parse(Item);
   }
 
+  /** All collections, newest first. */
+  async list(): Promise<Collection[]> {
+    const collections: Collection[] = [];
+    const pages = paginateQuery(
+      { client: this.db },
+      {
+        TableName: this.tableName,
+        IndexName: "GSI1",
+        KeyConditionExpression: "GSI1PK = :list",
+        ExpressionAttributeValues: { ":list": LIST },
+        ScanIndexForward: false,
+      },
+    );
+    for await (const { Items = [] } of pages) {
+      collections.push(...Items.map((item) => collectionSchema.parse(item)));
+    }
+    return collections;
+  }
+
+  /** Creates a draft. Its URL name comes from its title (COL-2). */
+  async create(input: NewCollection): Promise<Collection> {
+    const { title } = newCollectionSchema.parse(input);
+    const id = crypto.randomUUID();
+    const shortId = id.slice(0, 8);
+    // Titles such as "📷" have nothing to make a URL name from.
+    const slug = slugify(title).slice(0, 80).replace(/-$/, "") || shortId;
+
+    for (const candidate of [slug, `${slug}-${shortId}`]) {
+      const collection = this.draft(id, title, candidate);
+      if (await this.put(collection)) return collection;
+    }
+    throw new Error("Could not find an unused URL name.");
+  }
+
   /** Creates the default collection, as a draft, unless it already exists. */
   async ensureDefault(): Promise<void> {
-    const now = this.now();
-    const collection = collectionSchema.parse({
-      id: DEFAULT_COLLECTION_ID,
-      title: "Untitled",
-      slug: "untitled",
-      description: "",
-      status: "draft",
-      createdAt: now.toISOString(),
-    });
-    const rank = topRank(now);
-    const TableName = this.tableName;
-    const ConditionExpression = "attribute_not_exists(PK)";
-    const created = await transact(this.db, [
+    const id = DEFAULT_COLLECTION_ID;
+    const created = await this.put(this.draft(id, "Untitled", "untitled"));
+    if (!created && !(await this.get(id))) {
+      throw new Error("Another collection already uses the slug “untitled”.");
+    }
+  }
+
+  /**
+   * Publishes or unpublishes a collection. Returns undefined if it doesn't
+   * exist, and throws FeaturedCollectionError if it is featured (COL-7).
+   */
+  async setStatus(
+    id: string,
+    status: Collection["status"],
+  ): Promise<Collection | undefined> {
+    const updated = await transact(this.db, [
+      {
+        Update: {
+          TableName: this.tableName,
+          Key: collectionKey(id),
+          UpdateExpression: "SET #status = :status",
+          ConditionExpression: "attribute_exists(PK)",
+          ExpressionAttributeNames: { "#status": "status" },
+          ExpressionAttributeValues: { ":status": status },
+        },
+      },
+      ...(status === "draft"
+        ? [
+            {
+              ConditionCheck: {
+                TableName: this.tableName,
+                Key: SETTINGS_KEY,
+                ConditionExpression:
+                  "attribute_not_exists(PK) OR featuredCollectionId <> :id",
+                ExpressionAttributeValues: { ":id": id },
+              },
+            },
+          ]
+        : []),
+    ]);
+    const collection = await this.get(id);
+    if (!updated && collection) {
+      throw new FeaturedCollectionError(
+        "Feature another collection before unpublishing this one.",
+      );
+    }
+    return collection;
+  }
+
+  /** The ID of the collection shown on the home page, if one is chosen. */
+  async getFeaturedId(): Promise<string | undefined> {
+    const { Item } = await this.db.send(
+      new GetCommand({
+        TableName: this.tableName,
+        Key: SETTINGS_KEY,
+        ConsistentRead: true,
+      }),
+    );
+    return Item?.featuredCollectionId as string | undefined;
+  }
+
+  /** Throws FeaturedCollectionError unless the collection is published. */
+  async setFeatured(id: string): Promise<void> {
+    const updated = await transact(this.db, [
+      {
+        ConditionCheck: {
+          TableName: this.tableName,
+          Key: collectionKey(id),
+          ConditionExpression: "#status = :published",
+          ExpressionAttributeNames: { "#status": "status" },
+          ExpressionAttributeValues: { ":published": "published" },
+        },
+      },
       {
         Put: {
-          TableName,
-          ConditionExpression,
+          TableName: this.tableName,
+          Item: { ...SETTINGS_KEY, featuredCollectionId: id },
+        },
+      },
+    ]);
+    if (!updated) {
+      throw new FeaturedCollectionError(
+        "Only a published collection can be featured.",
+      );
+    }
+  }
+
+  private draft(id: string, title: string, slug: string): Collection {
+    return collectionSchema.parse({
+      id,
+      title,
+      slug,
+      description: "",
+      status: "draft",
+      createdAt: this.now().toISOString(),
+    });
+  }
+
+  /** Returns false if the ID or slug is taken. */
+  private put(collection: Collection): Promise<boolean> {
+    const rank = topRank(this.now());
+    const shared = {
+      TableName: this.tableName,
+      ConditionExpression: "attribute_not_exists(PK)",
+    };
+    return transact(this.db, [
+      {
+        Put: {
+          ...shared,
           Item: {
             ...collectionKey(collection.id),
-            GSI1PK: "COLLECTIONS",
+            GSI1PK: LIST,
             GSI1SK: `${rank}#${collection.id}`,
             rank,
             ...collection,
@@ -58,14 +198,10 @@ export class CollectionStore {
       {
         // Reserves the slug, so no other collection can take it (COL-2).
         Put: {
-          TableName,
-          ConditionExpression,
+          ...shared,
           Item: { ...slugKey(collection.slug), collectionId: collection.id },
         },
       },
     ]);
-    if (!created && !(await this.get(collection.id))) {
-      throw new Error("Another collection already uses the slug “untitled”.");
-    }
   }
 }
