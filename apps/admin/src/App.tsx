@@ -1,78 +1,63 @@
 import { SITE_NAME } from "@u1f4f7/core";
-import { type ReactNode, useEffect, useState } from "react";
-import { callApi, SignedOutError } from "./api.ts";
-import type { AuthState, Session } from "./auth.ts";
+import { useSession } from "./session.tsx";
+import { useApi } from "./use-api.ts";
 
-function Page({ children }: { children: ReactNode }) {
+export function App() {
   return (
     <main>
       <h1>{SITE_NAME} Admin</h1>
-      {children}
+      <Content />
     </main>
   );
 }
 
-export function App({ auth }: { auth: AuthState }) {
-  return (
-    <Page>
-      {auth.status === "signedIn" ? (
-        <Home session={auth.session} />
-      ) : (
-        <button type="button" onClick={() => void auth.signIn()}>
+function Content() {
+  const { status, signIn } = useSession();
+
+  switch (status) {
+    case "loading":
+      return <p role="status">Checking your access…</p>;
+    case "signedOut":
+      return (
+        <button type="button" onClick={() => void signIn()}>
           Sign in
         </button>
-      )}
-    </Page>
-  );
+      );
+    case "error":
+      return (
+        <p role="alert">
+          Sign-in didn&apos;t work. <a href="/">Try again</a>
+        </p>
+      );
+    case "signedIn":
+      return <Home />;
+  }
 }
 
 const MESSAGES = {
   loading: "Checking your access…",
   ready: "You're signed in. Photos and collections will appear here.",
-  signedOut: "Your session has ended. Sign out, then sign in again.",
   error: "The server can't be reached. Try reloading the page.",
 };
 
-function Home({ session }: { session: Session }) {
-  const [status, setStatus] = useState<keyof typeof MESSAGES>("loading");
-
-  useEffect(() => {
-    let current = true;
-    callApi(session, "/me").then(
-      () => current && setStatus("ready"),
-      (error: unknown) =>
-        current &&
-        setStatus(error instanceof SignedOutError ? "signedOut" : "error"),
-    );
-    return () => {
-      current = false;
-    };
-  }, [session]);
+function Home() {
+  const { email, addPasskey, signOut } = useSession();
+  const me = useApi<{ id: string }>("/me");
 
   return (
     <>
-      <p role="status">{MESSAGES[status]}</p>
-      {session.email && (
+      <p role="status">{MESSAGES[me.status]}</p>
+      {email && (
         <p>
-          {session.email}{" "}
-          <button type="button" onClick={() => session.addPasskey()}>
+          {email}{" "}
+          <button type="button" onClick={addPasskey}>
             Add a passkey
           </button>{" "}
-          <button type="button" onClick={() => void session.signOut()}>
+          <button type="button" onClick={() => void signOut()}>
             Sign out
           </button>
         </p>
       )}
     </>
-  );
-}
-
-export function StartError() {
-  return (
-    <Page>
-      <p role="alert">
-        Sign-in didn&apos;t work. <a href="/">Try again</a>
-      </p>
-    </Page>
   );
 }
