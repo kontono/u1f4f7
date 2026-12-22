@@ -3,7 +3,8 @@
  * system, so it can't be bundled: this installs the build that Lambda needs
  * (Linux on ARM) next to the bundle, whatever machine this runs on.
  */
-import { rm } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { readdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { $ } from "bun";
 
@@ -38,5 +39,16 @@ await Bun.write(
 await $`bun install --production --os=linux --cpu=arm64 --no-save --linker=hoisted`.cwd(
   dist,
 );
-// The musl build is for Alpine Linux; Lambda uses glibc.
-await $`rm -rf ${{ raw: "node_modules/@img/*musl*" }}`.cwd(dist);
+
+// Bun also installs the Alpine Linux (musl) build on some machines. Lambda
+// doesn't use it, so leave it out of the package.
+const compiled = join(dist, "node_modules/@img");
+for (const name of await readdir(compiled)) {
+  if (name.includes("musl"))
+    await rm(join(compiled, name), { recursive: true });
+}
+for (const name of ["sharp-linux-arm64", "sharp-libvips-linux-arm64"]) {
+  if (!existsSync(join(compiled, name))) {
+    throw new Error(`The package is missing @img/${name}, which Lambda needs.`);
+  }
+}
