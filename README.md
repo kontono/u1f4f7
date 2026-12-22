@@ -20,3 +20,17 @@ bun run dev
 | API         | http://localhost:3001/api/health |
 
 `bun run check` runs formatting, lint, type checks, and tests. `bun run synth` builds the apps and generates the CloudFormation template from `infra/`, without needing AWS credentials.
+
+## Deployment
+
+Every merge to `main` deploys automatically once the checks pass, then tests the live site. GitHub signs in to AWS with short-lived credentials, so no AWS keys are stored.
+
+Setting up a new AWS account takes a few one-time commands, run with administrator credentials:
+
+```bash
+bun run build
+bun run --cwd infra cdk bootstrap
+bun run --cwd infra deploy:github
+```
+
+Save the `DeployRoleArn` that the last command prints as a GitHub Actions secret named `AWS_DEPLOY_ROLE_ARN`. To deploy by hand, run `bun run build`, `bun run --cwd infra deploy`, then `bun run smoke`.
