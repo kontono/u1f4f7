@@ -1,4 +1,4 @@
-import { Duration, RemovalPolicy, Stack } from "aws-cdk-lib";
+import { Duration, RemovalPolicy } from "aws-cdk-lib";
 import {
   AccountRecovery,
   CfnManagedLoginBranding,
@@ -38,8 +38,9 @@ export class Auth extends Construct {
         allowedFirstAuthFactors: { password: true, passkey: true },
       },
       passkeyUserVerification: PasskeyUserVerification.REQUIRED,
-      // Passkeys only work on this domain. Changing it invalidates them all.
-      passkeyRelyingPartyId: `${DOMAIN_PREFIX}.auth.${Stack.of(this).region}.amazoncognito.com`,
+      // Passkeys belong to the sign-in domain below, which Cognito uses by
+      // default. Setting it here fails, because the domain doesn't exist until
+      // after the user pool. Changing the domain invalidates every passkey.
       mfa: Mfa.OFF,
       passwordPolicy: {
         minLength: 14,

@@ -205,7 +205,8 @@ test("only invited admins can sign in, with a verified passkey", () => {
         SignInPolicy: { AllowedFirstAuthFactors: ["PASSWORD", "WEB_AUTHN"] },
       },
       WebAuthnUserVerification: "required",
-      WebAuthnRelyingPartyID: "u1f4f7-admin.auth.us-east-1.amazoncognito.com",
+      // Cognito rejects its own domain here before the domain exists.
+      WebAuthnRelyingPartyID: Match.absent(),
       // Email alone must not be enough to take over an account.
       AccountRecoverySetting: {
         RecoveryMechanisms: [{ Name: "admin_only", Priority: 1 }],
