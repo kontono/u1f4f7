@@ -154,13 +154,15 @@ flowchart LR
 
 **Publish.** Publishing never rebuilds or redeploys the site. Astro renders pages on request from the database, and pages are cached at the edge. A relevant database change triggers the invalidator, which batches changes and clears `/` and `/collections/*`. Image URLs include a version and are cached for one year, so they never need invalidating.
 
+**Image URLs.** Images are served from the public site at `/images/{photoId}/{version}/{width}.{format}`, for example `/images/abc123/1/800.avif`. The path is also the S3 key, so CloudFront needs no rewriting.
+
 ### Security
 
 - All buckets are private. CloudFront reaches S3 and the site's Lambda through origin access control.
 - Each Lambda has its own least-privilege role. The public site's role is read-only.
 - CI uses short-lived credentials through OIDC; no AWS keys are stored in GitHub.
 - HTTPS only, with security headers including a content security policy. API requests are throttled.
-- S3 versioning protects originals; point-in-time recovery protects the database.
+- S3 versioning protects originals, and deleted originals stay recoverable for 30 days. Point-in-time recovery protects the database. Photos and the database are kept if the stack is deleted.
 
 ### Repository layout
 
@@ -199,7 +201,7 @@ docs/               Decision records, runbook, load-test results
 | Collections in navigation order | GSI1: `COLLECTIONS`, sorted by rank |
 | Photos in a collection, in order | GSI1: `COL#{id}`, sorted by rank, then batch get photos |
 | All photos, newest first | GSI1: `PHOTOS`, sorted by creation time |
-| Collections containing a photo | GSI2: `PHOTO#{id}` |
+| Collections containing a photo | GSI2: `PHOTO#{id}`, set only on memberships |
 
 Ranks are fractional index strings, so moving an item updates one record. Slug changes and featured-collection rules use transactions.
 
@@ -283,7 +285,7 @@ flowchart LR
 |---|---|---|
 | M0 | Foundations are ready | In progress |
 | M1 | A trivial app deploys through the full pipeline | In progress |
-| M2 | An uploaded photo is processed automatically | Not started |
+| M2 | An uploaded photo is processed automatically | In progress |
 | M3 | Photos and collections can be managed | Not started |
 | M4 | The public site is live | Not started |
 | M5 | Reliability and scale are proven | Not started |
@@ -302,12 +304,12 @@ flowchart LR
 - [x] M1-1 CDK app with per-environment configuration
 - [x] M1-2 Placeholder Astro site on Lambda behind CloudFront, with HTTPS
 - [x] M1-3 Placeholder API and admin app behind CloudFront
-- [~] M1-4 GitHub OIDC deployment role
+- [x] M1-4 GitHub OIDC deployment role
 - [~] M1-5 Pull request checks (CDK diff to be added with AWS access)
-- [~] M1-6 Automatic deploy on merge, followed by a smoke test
+- [x] M1-6 Automatic deploy on merge, followed by a smoke test
 
 ### M2: Image pipeline
-- [ ] M2-1 Table, buckets, queue, and dead-letter queue
+- [~] M2-1 Table, buckets, queue, and dead-letter queue
 - [ ] M2-2 Photo domain model and data access
 - [ ] M2-3 Cognito and API authorization (AUTH-1 to AUTH-3)
 - [ ] M2-4 Upload endpoint with presigned POST (PHO-1)
@@ -385,3 +387,4 @@ Context: the project targets senior full-stack roles and expects about 100 visit
 | 2026-12-21 | Named the project 1F4F7; adopted Bun (D-8); added Q-6; clarified that publishing needs no rebuild; set up the monorepo locally |
 | 2026-12-21 | Chose one account and environment (D-9), `us-east-1` (D-10), and the Node.js Lambda runtime (D-11); closed Q-2, Q-5, Q-6 |
 | 2026-12-22 | First deployment to AWS; added the GitHub deploy role, deploy on merge, and smoke tests |
+| 2026-12-22 | Added photo storage: table, buckets, and queues; defined image URLs |

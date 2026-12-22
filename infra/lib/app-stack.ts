@@ -2,6 +2,8 @@ import { CfnOutput, Stack, type StackProps } from "aws-cdk-lib";
 import type { Construct } from "constructs";
 import { AdminApp } from "./admin-app.ts";
 import { Api } from "./api.ts";
+import { Database } from "./database.ts";
+import { PhotoStorage } from "./photo-storage.ts";
 import { PublicSite } from "./public-site.ts";
 
 export interface AppStackProps extends StackProps {
@@ -17,8 +19,12 @@ export class AppStack extends Stack {
   constructor(scope: Construct, id: string, props: AppStackProps) {
     super(scope, id, props);
 
+    new Database(this, "Database");
+    const photos = new PhotoStorage(this, "Photos");
+
     const site = new PublicSite(this, "PublicSite", {
       artifact: props.artifacts.web,
+      images: photos.derivatives,
     });
     const api = new Api(this, "Api", { artifact: props.artifacts.api });
     const admin = new AdminApp(this, "AdminApp", {
