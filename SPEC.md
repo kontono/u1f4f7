@@ -59,7 +59,7 @@ Requirement IDs are referenced by the tracker, commits, and pull requests.
 
 | ID | Requirement |
 |---|---|
-| AUTH-1 | The admin signs in with email, password, and a TOTP second factor. |
+| AUTH-1 | The admin signs in with a passkey that requires a fingerprint, face, or PIN. A password is only for the first sign-in. |
 | AUTH-2 | There is no public sign-up. Admin accounts are created out of band. |
 | AUTH-3 | Every admin API request is authorized on the server; hiding UI is not a security control. |
 
@@ -143,7 +143,7 @@ flowchart LR
 | API | Hono on Lambda behind API Gateway (HTTP API) | Small, typed, built-in JWT authorization at the gateway |
 | Database | DynamoDB, on-demand | Known access patterns, no connection limits, no idle compute cost |
 | Images | S3, SQS, and Lambda with `sharp` | Absorbs upload bursts with retries and isolation |
-| Auth | Cognito | Managed credentials and MFA |
+| Auth | Cognito | Managed credentials and passkeys |
 | Infrastructure | AWS CDK | Infrastructure in the same language, testable |
 | CI/CD | GitHub Actions | Visible to anyone reviewing the repo |
 
@@ -163,6 +163,8 @@ flowchart LR
 
 - All buckets are private. CloudFront reaches S3 and the site's Lambda through origin access control.
 - Each Lambda has its own least-privilege role. The public site's role is read-only.
+- Admins sign in with a passkey on a page hosted by Cognito, so the app never handles credentials. Once a passkey is added, the password is replaced with a random one that nobody knows, because Cognito can't turn passwords off. Email can't be used to recover an account; that takes AWS credentials. The app uses the authorization code flow with PKCE and keeps its tokens in session storage, which is cleared when the tab closes. Refresh tokens last a day and work once.
+- API Gateway checks the access token on every route except the health check, and the API refuses any request without a signed-in admin.
 - CI uses short-lived credentials through OIDC; no AWS keys are stored in GitHub.
 - HTTPS only, with security headers including a content security policy. API requests are throttled.
 - S3 versioning protects originals, and deleted originals stay recoverable for 30 days. Point-in-time recovery protects the database. Photos and the database are kept if the stack is deleted.
@@ -316,13 +318,13 @@ flowchart LR
 ### M2: Image pipeline
 - [x] M2-1 Table, buckets, queue, and dead-letter queue
 - [x] M2-2 Photo domain model and data access
-- [ ] M2-3 Cognito and API authorization (AUTH-1 to AUTH-3)
+- [~] M2-3 Cognito and API authorization (AUTH-1 to AUTH-3)
 - [ ] M2-4 Upload endpoint with presigned POST (PHO-1)
-- [~] M2-5 Image processor (IMG-1 to IMG-7)
+- [x] M2-5 Image processor (IMG-1 to IMG-7)
 - [ ] M2-6 Failure handling, retry, and expiry of abandoned uploads (PHO-3)
 
 ### M3: Admin
-- [ ] M3-1 Admin shell and sign-in
+- [~] M3-1 Admin shell and sign-in (sign-in added with M2-3)
 - [ ] M3-2 Upload screen with progress and status (PHO-1 to PHO-3)
 - [ ] M3-3 Photo library, editing, and deletion (PHO-4 to PHO-6)
 - [ ] M3-4 Collections API (COL-1 to COL-7)
@@ -373,6 +375,7 @@ flowchart LR
 | D-10 | Region `us-east-1` | A region nearer the admin | Slightly slower admin requests from elsewhere, in exchange for keeping CloudFront certificates and everything else in one region. | 2026-12-21 |
 | D-11 | Bun-built bundles on Lambda's managed Node.js runtime | Bun as a custom runtime; Lambda Web Functions | Production runs a different runtime from development, in exchange for AWS patching it. Lambda code avoids Bun-only APIs. Web Functions can be revisited once CDK support is confirmed. | 2026-12-21 |
 | D-12 | AVIF and JPEG images only | Also WebP | Browsers that support WebP but not AVIF get larger JPEG files, in exchange for a third fewer files. Sizes can be regenerated from originals if this changes. | 2026-12-22 |
+| D-13 | Passkeys for admin sign-in | Password with an authenticator app | Disabling the password is a manual step for each account, in exchange for sign-in that resists phishing and needs no codes. | 2026-12-22 |
 
 Context: the project targets senior full-stack roles and expects about 100 visitors a month. Low idle cost matters, and container and Terraform experience will be shown elsewhere.
 
@@ -397,3 +400,4 @@ Context: the project targets senior full-stack roles and expects about 100 visit
 | 2026-12-22 | Added the photo model and data access, tested against DynamoDB Local |
 | 2026-12-22 | Every photo must belong to a collection, with "Untitled" as the default (COL-9); collections start newest upload first |
 | 2026-12-22 | Added the image processor; found the account's Lambda limit is 10; chose AVIF and JPEG without WebP (D-12) |
+| 2026-12-22 | Tested the image processor live; added admin sign-in with passkeys (D-13) and API authorization |

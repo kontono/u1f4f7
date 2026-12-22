@@ -4,11 +4,12 @@
   "type": "module",
   "scripts": {
     "dev": "bun dev.ts",
-    "build": "bun build ./src/index.html --outdir dist --minify --sourcemap=linked",
+    "build": "bun build ./src/index.html --outdir dist --public-path / --minify --sourcemap=linked",
     "typecheck": "tsc"
   },
   "dependencies": {
     "@u1f4f7/core": "workspace:*",
+    "oidc-client-ts": "3.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

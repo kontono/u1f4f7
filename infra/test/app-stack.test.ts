@@ -182,11 +182,44 @@ test("the site's Lambda can only be reached through CloudFront", () => {
   }
 });
 
-test("the API exposes only the health check until sign-in exists", () => {
-  template.resourceCountIs("AWS::ApiGatewayV2::Route", 1);
-  template.hasResourceProperties("AWS::ApiGatewayV2::Route", {
-    RouteKey: "GET /api/health",
+test("every API route except the health check requires signing in", () => {
+  const routes = Object.values(
+    template.findResources("AWS::ApiGatewayV2::Route"),
+  ).map((route) => route.Properties);
+  const open = routes.filter((route) => route.AuthorizationType !== "JWT");
+  const locked = routes.filter((route) => route.AuthorizationType === "JWT");
+
+  expect(open.map((route) => route.RouteKey)).toEqual(["GET /api/health"]);
+  expect(locked).toMatchObject([
+    { RouteKey: "ANY /api/{proxy+}", AuthorizationScopes: ["openid"] },
+  ]);
+  template.resourceCountIs("AWS::ApiGatewayV2::Authorizer", 1);
+});
+
+test("only invited admins can sign in, with a verified passkey", () => {
+  template.hasResource("AWS::Cognito::UserPool", {
+    DeletionPolicy: "RetainExceptOnCreate",
+    Properties: {
+      AdminCreateUserConfig: { AllowAdminCreateUserOnly: true },
+      Policies: {
+        SignInPolicy: { AllowedFirstAuthFactors: ["PASSWORD", "WEB_AUTHN"] },
+      },
+      WebAuthnUserVerification: "required",
+      WebAuthnRelyingPartyID: "u1f4f7-admin.auth.us-east-1.amazoncognito.com",
+      // Email alone must not be enough to take over an account.
+      AccountRecoverySetting: {
+        RecoveryMechanisms: [{ Name: "admin_only", Priority: 1 }],
+      },
+      DeletionProtection: "ACTIVE",
+    },
   });
+  template.hasResourceProperties("AWS::Cognito::UserPoolClient", {
+    AllowedOAuthFlows: ["code"],
+    // Token rotation doesn't work with ALLOW_REFRESH_TOKEN_AUTH.
+    ExplicitAuthFlows: ["ALLOW_USER_AUTH"],
+    PreventUserExistenceErrors: "ENABLED",
+  });
+  template.resourceCountIs("AWS::Cognito::ManagedLoginBranding", 1);
 });
 
 test("the API is throttled", () => {
