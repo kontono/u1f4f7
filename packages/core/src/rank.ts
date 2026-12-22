@@ -1,0 +1,38 @@
+/**
+ * Ranks are strings of digits that decide the order of items in a list, with
+ * the highest first. A new item's rank is the time it was added, so the newest
+ * comes first by default. Dragging an item gives it a rank between its new
+ * neighbors, which changes that one record and nothing else.
+ *
+ * They compare like the digits after a decimal point: "15" comes before "2".
+ */
+
+/** A rank above every existing one: for new items, or a move to the top. */
+export function topRank(now: Date): string {
+  // Random digits keep items added in the same millisecond apart.
+  const random = crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000;
+  return (
+    now.getTime().toString().padStart(13, "0") +
+    random.toString().padStart(6, "0")
+  );
+}
+
+/**
+ * A rank between two neighbors. Leave out `below` to move an item to the
+ * bottom. To move one to the top, use `topRank`.
+ */
+export function rankBetween(above: string, below = "0"): string {
+  if (!/^\d+$/.test(above) || !/^\d+$/.test(below) || above <= below) {
+    throw new RangeError("Ranks must be digits, with the higher one first.");
+  }
+  // Add a digit whenever there is no room left between the two.
+  for (let length = Math.max(above.length, below.length); ; length++) {
+    const high = BigInt(above.padEnd(length, "0"));
+    const low = BigInt(below.padEnd(length, "0"));
+    if (high === low) {
+      throw new RangeError("There is no rank between equal ranks.");
+    }
+    const middle = (high + low) / 2n;
+    if (middle > low) return middle.toString().padStart(length, "0");
+  }
+}

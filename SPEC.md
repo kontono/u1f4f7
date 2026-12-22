@@ -67,25 +67,26 @@ Requirement IDs are referenced by the tracker, commits, and pull requests.
 
 | ID | Requirement |
 |---|---|
-| PHO-1 | Upload multiple JPEG, PNG, or TIFF files at once, up to 50 MB each, with progress per file. |
+| PHO-1 | Upload multiple JPEG, PNG, or TIFF files at once, up to 50 MB each, into one or more chosen collections, with progress per file. "Untitled" is preselected. |
 | PHO-2 | Each photo shows its status: `uploading`, `processing`, `ready`, or `failed`. |
 | PHO-3 | A failed photo shows a readable reason and can be retried without uploading again. |
 | PHO-4 | Edit a photo's title, caption, and alt text. The UI flags photos with no alt text. |
 | PHO-5 | Deleting a photo asks for confirmation, then removes it from every collection and deletes its files. |
-| PHO-6 | Browse all photos, newest first, including those in no collection. |
+| PHO-6 | Browse all photos across collections, most recently uploaded first. |
 
 ### Admin: collections
 
 | ID | Requirement |
 |---|---|
-| COL-1 | Create, rename, describe, and delete collections. Deleting a collection does not delete its photos. |
+| COL-1 | Create, rename, describe, and delete collections. Deleting a collection does not delete its photos; any that were only in it move to "Untitled". |
 | COL-2 | Slugs are generated from the title, are editable, and are unique. |
-| COL-3 | Add and remove photos. A photo can belong to several collections. |
-| COL-4 | Reorder photos within a collection, and collections within the navigation, by drag and drop, with a keyboard alternative. |
+| COL-3 | Add and remove photos. A photo can belong to several collections. Removing it from its last one is refused; move or delete the photo instead. |
+| COL-4 | Reorder photos within a collection, and collections within the navigation, by drag and drop, with a keyboard alternative. Photos start in upload order, newest first, and new uploads go on top without disturbing a custom order. |
 | COL-5 | Choose a cover photo; the default is the first photo. |
 | COL-6 | Switch a collection between draft and published. |
 | COL-7 | Designate one published collection as featured. It cannot be unpublished or deleted until another is chosen. |
 | COL-8 | Published changes are visible on the public site within 60 seconds. |
+| COL-9 | Every photo belongs to at least one collection, enforced on the server. A default collection, "Untitled", always exists for photos that fit nowhere else. It starts as a draft, and can be renamed or published but not deleted. |
 
 ### Image processing
 
@@ -191,7 +192,7 @@ docs/               Decision records, runbook, load-test results
 |---|---|---|---|
 | Collection | `COL#{id}` | `META` | title, slug, description, status, coverPhotoId, rank |
 | Slug claim | `SLUG#{slug}` | `META` | collectionId; guarantees uniqueness |
-| Photo | `PHOTO#{id}` | `META` | status, title, caption, alt, width, height, placeholder, camera, version |
+| Photo | `PHOTO#{id}` | `META` | status, fileName, contentType, title, caption, alt, version, createdAt, collectionCount; once ready: width, height, placeholder, camera; if failed: failureReason |
 | Membership | `COL#{collectionId}` | `PHOTO#{photoId}` | rank |
 | Site settings | `SITE` | `SETTINGS` | featuredCollectionId |
 
@@ -199,11 +200,13 @@ docs/               Decision records, runbook, load-test results
 |---|---|
 | Collection by slug | Slug claim, then collection |
 | Collections in navigation order | GSI1: `COLLECTIONS`, sorted by rank |
-| Photos in a collection, in order | GSI1: `COL#{id}`, sorted by rank, then batch get photos |
+| Photos in a collection, in order | GSI1: `COL#{id}`, highest rank first, then batch get photos |
 | All photos, newest first | GSI1: `PHOTOS`, sorted by creation time |
 | Collections containing a photo | GSI2: `PHOTO#{id}`, set only on memberships |
 
-Ranks are fractional index strings, so moving an item updates one record. Slug changes and featured-collection rules use transactions.
+`packages/core` defines and validates the fields (`photo.ts`) and the table's keys (`db/table.ts`). A photo moves from `uploading` to `processing`, then to `ready` or `failed`; a failed photo can go back to `processing`. Each change checks the current status, so repeated queue messages are harmless and updates never recreate a deleted photo.
+
+Ranks are strings of digits, highest first. A new item's rank is the time it was added, so the newest comes first; moving an item gives it a rank between its new neighbors, which updates one record (`rank.ts`). A photo and its memberships are created in one transaction, which fails if a chosen collection does not exist. Slug changes and featured-collection rules use transactions.
 
 ### Admin API
 
@@ -309,8 +312,8 @@ flowchart LR
 - [x] M1-6 Automatic deploy on merge, followed by a smoke test
 
 ### M2: Image pipeline
-- [~] M2-1 Table, buckets, queue, and dead-letter queue
-- [ ] M2-2 Photo domain model and data access
+- [x] M2-1 Table, buckets, queue, and dead-letter queue
+- [~] M2-2 Photo domain model and data access
 - [ ] M2-3 Cognito and API authorization (AUTH-1 to AUTH-3)
 - [ ] M2-4 Upload endpoint with presigned POST (PHO-1)
 - [ ] M2-5 Image processor (IMG-1 to IMG-7)
@@ -388,3 +391,5 @@ Context: the project targets senior full-stack roles and expects about 100 visit
 | 2026-12-21 | Chose one account and environment (D-9), `us-east-1` (D-10), and the Node.js Lambda runtime (D-11); closed Q-2, Q-5, Q-6 |
 | 2026-12-22 | First deployment to AWS; added the GitHub deploy role, deploy on merge, and smoke tests |
 | 2026-12-22 | Added photo storage: table, buckets, and queues; defined image URLs |
+| 2026-12-22 | Added the photo model and data access, tested against DynamoDB Local |
+| 2026-12-22 | Every photo must belong to a collection, with "Untitled" as the default (COL-9); collections start newest upload first |

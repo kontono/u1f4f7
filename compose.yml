@@ -1,0 +1,14 @@
+# Local services for `bun run test:integration`. Data is kept in memory only.
+name: u1f4f7-test
+
+services:
+  dynamodb:
+    image: amazon/dynamodb-local:3.3.2@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86
+    command: -jar DynamoDBLocal.jar -inMemory
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      # Any HTTP answer means it is up; unsigned requests get a 400.
+      test: curl -s -o /dev/null http://localhost:8000
+      interval: 1s
+      retries: 30

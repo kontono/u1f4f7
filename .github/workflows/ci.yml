@@ -45,6 +45,9 @@ jobs:
       - name: Tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bun run test
+      - name: Integration tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bun run test:integration
       - name: Build and synthesize infrastructure
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bun run synth

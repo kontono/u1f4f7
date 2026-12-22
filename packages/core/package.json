@@ -3,7 +3,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./collection": "./src/collection.ts",
+    "./photo": "./src/photo.ts",
+    "./db": "./src/db/index.ts",
+    "./rank": "./src/rank.ts",
+    "./table": "./src/db/table.ts"
   },
   "scripts": {
     "typecheck": "tsc"
@@ -11,5 +16,10 @@
   "devDependencies": {
     "@types/bun": "catalog:",
     "typescript": "catalog:"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "3.1195.0",
+    "@aws-sdk/lib-dynamodb": "3.1195.0",
+    "zod": "4.6.7"
   }
 }
