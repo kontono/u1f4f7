@@ -19,7 +19,9 @@ import {
   CacheControl,
   Source,
 } from "aws-cdk-lib/aws-s3-deployment";
+import type { IBucket } from "aws-cdk-lib/aws-s3";
 import { Construct } from "constructs";
+import type { Auth } from "./auth.ts";
 import { StaticBucket } from "./static-bucket.ts";
 
 /** Serves index.html for app routes, which have no file extension. */
@@ -35,6 +37,9 @@ function handler(event) {
 /** The admin app: static files, with /api/* sent to the API on the same origin. */
 export class AdminApp extends Construct {
   readonly url: string;
+  private readonly files: IBucket;
+  private readonly distribution: Distribution;
+  private readonly page: BucketDeployment;
 
   constructor(
     scope: Construct,
@@ -101,6 +106,35 @@ export class AdminApp extends Construct {
     // The page must not go live before the files it refers to.
     page.node.addDependency(assets);
 
+    this.files = files;
+    this.distribution = distribution;
+    this.page = page;
     this.url = `https://${distribution.distributionDomainName}`;
+  }
+
+  /**
+   * Tells the app where to sign in, in a file it loads at startup. None of it
+   * is secret. These values only exist once AWS has created the user pool,
+   * so they can't be built into the app.
+   */
+  configureAuth(auth: Auth) {
+    const config = new BucketDeployment(this, "DeployConfig", {
+      sources: [
+        Source.jsonData("config.json", {
+          auth: {
+            authority: auth.userPool.userPoolProviderUrl,
+            clientId: auth.client.userPoolClientId,
+            signInUrl: auth.signInUrl,
+          },
+        }),
+      ],
+      destinationBucket: this.files,
+      cacheControl: [CacheControl.noCache()],
+      prune: false,
+      distribution: this.distribution,
+      distributionPaths: ["/config.json"],
+    });
+    // The page needs this file to start.
+    this.page.node.addDependency(config);
   }
 }

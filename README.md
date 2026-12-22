@@ -34,3 +34,19 @@ bun run --cwd infra deploy:github
 ```
 
 Save the `DeployRoleArn` that the last command prints as a GitHub Actions secret named `AWS_DEPLOY_ROLE_ARN`. To deploy by hand, run `bun run build`, `bun run --cwd infra deploy`, then `bun run smoke`.
+
+### Admin accounts
+
+There is no public sign-up. Create an account with administrator credentials, using the `UserPoolId` that a deployment prints:
+
+```bash
+aws cognito-idp admin-create-user --user-pool-id <UserPoolId> --username <email> --user-attributes Name=email,Value=<email> Name=email_verified,Value=true
+```
+
+Cognito emails a temporary password. After the first sign-in, choose **Add a passkey**, sign out, and sign in with the passkey to check that it works. Then replace the password with a random one, so that only the passkey works:
+
+```bash
+aws cognito-idp admin-set-user-password --user-pool-id <UserPoolId> --username <email> --password "$(openssl rand -base64 48)aA1!" --permanent
+```
+
+If the passkey is ever lost, use the same command to set a known password, sign in, and add a new passkey.

@@ -64,9 +64,33 @@ test(
 
     const script = (await page.text()).match(/src="([^"]+\.js)"/)?.[1];
     expect(script).toBeDefined();
-    const response = await fetch(new URL(script!, admin));
+    // Nested pages use the same script, so it can't be a relative path.
+    const response = await fetch(new URL(script!, `${admin}/nested/page`));
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("javascript");
+  },
+  options,
+);
+
+test(
+  "the admin app can find the sign-in service",
+  async () => {
+    const config = await fetch(`${admin}/config.json`);
+    const { auth } = (await config.json()) as { auth: { authority: string } };
+    const discovery = `${auth.authority}/.well-known/openid-configuration`;
+    expect((await fetch(discovery)).status).toBe(200);
+  },
+  options,
+);
+
+test(
+  "the API refuses anyone who isn't signed in",
+  async () => {
+    for (const token of ["", "Bearer not-a-token"]) {
+      const headers = { Authorization: token };
+      const response = await fetch(`${admin}/api/me`, { headers });
+      expect(response.status).toBe(401);
+    }
   },
   options,
 );

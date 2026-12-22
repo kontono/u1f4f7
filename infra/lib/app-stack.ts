@@ -2,6 +2,7 @@ import { CfnOutput, Stack, type StackProps } from "aws-cdk-lib";
 import type { Construct } from "constructs";
 import { AdminApp } from "./admin-app.ts";
 import { Api } from "./api.ts";
+import { Auth } from "./auth.ts";
 import { Database } from "./database.ts";
 import { ImageProcessor } from "./image-processor.ts";
 import { PhotoStorage } from "./photo-storage.ts";
@@ -39,7 +40,12 @@ export class AppStack extends Stack {
       apiDomain: api.domain,
     });
 
+    const auth = new Auth(this, "Auth", { adminUrl: admin.url });
+    api.addAdminRoutes(auth);
+    admin.configureAuth(auth);
+
     new CfnOutput(this, "SiteUrl", { value: site.url });
     new CfnOutput(this, "AdminUrl", { value: admin.url });
+    new CfnOutput(this, "UserPoolId", { value: auth.userPool.userPoolId });
   }
 }

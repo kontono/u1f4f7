@@ -12,6 +12,8 @@ const server = Bun.serve({
       const { pathname, search } = new URL(request.url);
       return fetch(new Request(API_ORIGIN + pathname + search, request));
     },
+    // No settings means no sign-in: the local API treats you as an admin.
+    "/config.json": Response.json({}),
     "/*": index,
   },
 });
