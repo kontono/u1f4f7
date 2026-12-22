@@ -5,7 +5,8 @@
   "scripts": {
     "synth": "cdk synth --quiet",
     "diff": "cdk diff",
-    "deploy": "cdk deploy",
+    "deploy": "cdk deploy u1f4f7-prod --outputs-file cdk.out/outputs.json",
+    "deploy:github": "cdk deploy u1f4f7-github",
     "typecheck": "tsc"
   },
   "devDependencies": {

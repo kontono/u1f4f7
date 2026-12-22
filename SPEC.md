@@ -266,6 +266,7 @@ flowchart LR
   F --> S[Smoke and end-to-end tests]
 ```
 
+- The role GitHub deploys with trusts only this repository's `main` branch. It lives in its own stack, `u1f4f7-github`, which an administrator deploys by hand. The role can change anything in the account through CloudFormation, so protecting `main` protects the account.
 - `main` is protected, and changes arrive through pull requests with passing checks.
 - API and site Lambdas shift traffic gradually and roll back automatically on alarms.
 - Database changes must be backward compatible so that rollback is always safe.
@@ -298,12 +299,12 @@ flowchart LR
 - [ ] M0-7 Register the domain and set up DNS
 
 ### M1: Walking skeleton
-- [~] M1-1 CDK app with per-environment configuration
-- [~] M1-2 Placeholder Astro site on Lambda behind CloudFront, with HTTPS
-- [~] M1-3 Placeholder API and admin app behind CloudFront
-- [ ] M1-4 GitHub OIDC deployment role
+- [x] M1-1 CDK app with per-environment configuration
+- [x] M1-2 Placeholder Astro site on Lambda behind CloudFront, with HTTPS
+- [x] M1-3 Placeholder API and admin app behind CloudFront
+- [~] M1-4 GitHub OIDC deployment role
 - [~] M1-5 Pull request checks (CDK diff to be added with AWS access)
-- [ ] M1-6 Automatic deploy on merge, followed by a smoke test
+- [~] M1-6 Automatic deploy on merge, followed by a smoke test
 
 ### M2: Image pipeline
 - [ ] M2-1 Table, buckets, queue, and dead-letter queue
@@ -383,3 +384,4 @@ Context: the project targets senior full-stack roles and expects about 100 visit
 | 2026-12-21 | Evaluated and declined Amplify (D-7); confirmed D-2, D-3, D-4, D-6; approved the spec; added Q-5 |
 | 2026-12-21 | Named the project 1F4F7; adopted Bun (D-8); added Q-6; clarified that publishing needs no rebuild; set up the monorepo locally |
 | 2026-12-21 | Chose one account and environment (D-9), `us-east-1` (D-10), and the Node.js Lambda runtime (D-11); closed Q-2, Q-5, Q-6 |
+| 2026-12-22 | First deployment to AWS; added the GitHub deploy role, deploy on merge, and smoke tests |

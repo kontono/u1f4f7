@@ -25,7 +25,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "bun run --parallel format:check lint typecheck test",
-    "synth": "bun run build && bun run --cwd infra synth"
+    "synth": "bun run build && bun run --cwd infra synth",
+    "smoke": "bun test ./infra/smoke/live.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

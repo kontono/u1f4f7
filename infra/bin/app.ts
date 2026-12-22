@@ -1,15 +1,18 @@
 import { join } from "node:path";
 import { App, Tags } from "aws-cdk-lib";
 import { AppStack } from "../lib/app-stack.ts";
+import { GitHubAccessStack } from "../lib/github-access-stack.ts";
 
 const root = join(import.meta.dirname, "../..");
 const app = new App();
 const environment: string = app.node.tryGetContext("environment") ?? "prod";
 
-new AppStack(app, `u1f4f7-${environment}`, {
+// The account comes from the active AWS credentials, so it is never committed.
+const env = { account: process.env.CDK_DEFAULT_ACCOUNT, region: "us-east-1" };
+
+const site = new AppStack(app, `u1f4f7-${environment}`, {
   description: `1F4F7 photography site and CMS (${environment})`,
-  // The account comes from the active AWS credentials, so it is never committed.
-  env: { account: process.env.CDK_DEFAULT_ACCOUNT, region: "us-east-1" },
+  env,
   artifacts: {
     web: join(root, "apps/web/dist"),
     admin: join(root, "apps/admin/dist"),
@@ -17,5 +20,13 @@ new AppStack(app, `u1f4f7-${environment}`, {
   },
 });
 
+new GitHubAccessStack(app, "u1f4f7-github", {
+  description: "Lets GitHub Actions deploy 1F4F7",
+  env,
+  // From `gh api repos/kontono/u1f4f7/actions/oidc/customization/sub`.
+  repository: "kontono@215933291/u1f4f7@1506224005",
+  branch: "main",
+});
+
 Tags.of(app).add("project", "u1f4f7");
-Tags.of(app).add("environment", environment);
+Tags.of(site).add("environment", environment);
