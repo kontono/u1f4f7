@@ -23,6 +23,7 @@ beforeAll(() => {
       web: artifact("web"),
       admin: artifact("admin"),
       api: artifact("api"),
+      imageProcessor: artifact("image-processor"),
     },
   });
   template = Template.fromStack(stack);
@@ -110,6 +111,36 @@ test("uploads are queued, and set aside after three failed attempts", () => {
       },
     },
   });
+});
+
+test("photo processing can't use up the account's Lambda capacity", () => {
+  template.hasResourceProperties("AWS::Lambda::EventSourceMapping", {
+    BatchSize: 1,
+    ScalingConfig: { MaximumConcurrency: 4 },
+  });
+});
+
+test("the image processor can't change originals or read other records", () => {
+  const [policy] = Object.values(
+    template.findResources("AWS::IAM::Policy", {
+      Properties: {
+        PolicyName: Match.stringLikeRegexp("ImageProcessor"),
+      },
+    }),
+  );
+  const actions = policy?.Properties.PolicyDocument.Statement.flatMap(
+    (statement: { Action: string | string[] }) => statement.Action,
+  ) as string[];
+
+  expect(actions.filter((action) => action.startsWith("dynamodb:"))).toEqual([
+    "dynamodb:UpdateItem",
+  ]);
+  const writes = policy?.Properties.PolicyDocument.Statement.filter(
+    ({ Action }: { Action: string | string[] }) =>
+      [Action].flat().some((action) => /^s3:(Put|Delete)/.test(action)),
+  );
+  expect(JSON.stringify(writes)).toContain("PhotosDerivatives");
+  expect(JSON.stringify(writes)).not.toContain("PhotosOriginals");
 });
 
 test("CloudFront can read resized photos but never originals", () => {

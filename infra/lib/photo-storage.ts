@@ -11,6 +11,9 @@ const KEEP = {
   removalPolicy: RemovalPolicy.RETAIN_ON_UPDATE_OR_DELETE,
 };
 
+/** The longest that processing one photo may take. */
+export const PROCESSING_TIMEOUT = Duration.minutes(2);
+
 /** Photo files, and the queue that tells the image processor about uploads. */
 export class PhotoStorage extends Construct {
   /** Uploaded files, never modified and never public. */
@@ -40,8 +43,8 @@ export class PhotoStorage extends Construct {
     this.uploads = new Queue(this, "Uploads", {
       enforceSSL: true,
       // How long a message stays hidden while being processed. AWS recommends
-      // six times the function's timeout; this allows for two minutes.
-      visibilityTimeout: Duration.minutes(12),
+      // six times the function's timeout.
+      visibilityTimeout: Duration.seconds(PROCESSING_TIMEOUT.toSeconds() * 6),
       deadLetterQueue: {
         maxReceiveCount: 3,
         queue: new Queue(this, "FailedUploads", {

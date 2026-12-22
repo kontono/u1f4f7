@@ -92,7 +92,7 @@ Requirement IDs are referenced by the tracker, commits, and pull requests.
 
 | ID | Requirement |
 |---|---|
-| IMG-1 | Generate AVIF, WebP, and JPEG versions at widths of 400, 800, 1200, 1600, and 2400 px. Never upscale. |
+| IMG-1 | Generate AVIF and JPEG versions at widths of 400, 800, 1200, 1600, and 2400 px. Never upscale: a photo narrower than 2400 px gets its own width as the largest size. |
 | IMG-2 | Apply EXIF orientation and convert to sRGB. |
 | IMG-3 | Remove metadata, including GPS location, from every public file. |
 | IMG-4 | Store dimensions, a tiny blurred placeholder, and selected camera details (camera, lens, exposure). |
@@ -150,6 +150,8 @@ flowchart LR
 ### Key flows
 
 **Upload.** The admin app requests an upload. The API creates a photo record and returns a short-lived presigned POST that enforces the size limit. The browser sends the file directly to S3. S3 notifies SQS, the processor writes the derivatives, and the record becomes `ready`. The admin app polls for status while any photo is in progress.
+
+**Processing.** An original's S3 key is its photo's ID. The processor checks the file's first bytes, decodes it once, and creates every size from plain pixels, so no metadata can carry over. If the photo is deleted meanwhile, the new files are removed.
 
 **Failure.** SQS retries a failed job up to three times, then moves it to the dead-letter queue and an alarm fires. Permanent errors, such as a corrupt file, are marked `failed` immediately without retrying. Uploads that are never completed expire after 24 hours.
 
@@ -299,7 +301,7 @@ flowchart LR
 - [ ] M0-2 Resolve the open questions in section 8
 - [x] M0-3 Create the public GitHub repo and monorepo with linting, type checks, and tests
 - [~] M0-4 Set up the AWS account, admin access with MFA, and budget alerts
-- [ ] M0-5 Check Lambda concurrency quotas (new accounts can start low) and request increases
+- [~] M0-5 Check Lambda concurrency quotas and request increases. The limit is 10 for the whole account, so the image processor is capped at 4. Raise the cap once the quota increases.
 - [ ] M0-6 Validate the monthly cost estimate
 - [ ] M0-7 Register the domain and set up DNS
 
@@ -313,10 +315,10 @@ flowchart LR
 
 ### M2: Image pipeline
 - [x] M2-1 Table, buckets, queue, and dead-letter queue
-- [~] M2-2 Photo domain model and data access
+- [x] M2-2 Photo domain model and data access
 - [ ] M2-3 Cognito and API authorization (AUTH-1 to AUTH-3)
 - [ ] M2-4 Upload endpoint with presigned POST (PHO-1)
-- [ ] M2-5 Image processor (IMG-1 to IMG-7)
+- [~] M2-5 Image processor (IMG-1 to IMG-7)
 - [ ] M2-6 Failure handling, retry, and expiry of abandoned uploads (PHO-3)
 
 ### M3: Admin
@@ -370,6 +372,7 @@ flowchart LR
 | D-9 | One AWS account and one deployed environment | Separate staging and production accounts | No production-like rehearsal before release, in exchange for simplicity suited to one operator. Mitigated by pull request checks, canary releases, and rollback. | 2026-12-21 |
 | D-10 | Region `us-east-1` | A region nearer the admin | Slightly slower admin requests from elsewhere, in exchange for keeping CloudFront certificates and everything else in one region. | 2026-12-21 |
 | D-11 | Bun-built bundles on Lambda's managed Node.js runtime | Bun as a custom runtime; Lambda Web Functions | Production runs a different runtime from development, in exchange for AWS patching it. Lambda code avoids Bun-only APIs. Web Functions can be revisited once CDK support is confirmed. | 2026-12-21 |
+| D-12 | AVIF and JPEG images only | Also WebP | Browsers that support WebP but not AVIF get larger JPEG files, in exchange for a third fewer files. Sizes can be regenerated from originals if this changes. | 2026-12-22 |
 
 Context: the project targets senior full-stack roles and expects about 100 visitors a month. Low idle cost matters, and container and Terraform experience will be shown elsewhere.
 
@@ -393,3 +396,4 @@ Context: the project targets senior full-stack roles and expects about 100 visit
 | 2026-12-22 | Added photo storage: table, buckets, and queues; defined image URLs |
 | 2026-12-22 | Added the photo model and data access, tested against DynamoDB Local |
 | 2026-12-22 | Every photo must belong to a collection, with "Untitled" as the default (COL-9); collections start newest upload first |
+| 2026-12-22 | Added the image processor; found the account's Lambda limit is 10; chose AVIF and JPEG without WebP (D-12) |

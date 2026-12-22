@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./collection": "./src/collection.ts",
+    "./image": "./src/image.ts",
     "./photo": "./src/photo.ts",
     "./db": "./src/db/index.ts",
     "./rank": "./src/rank.ts",
