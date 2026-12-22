@@ -242,7 +242,7 @@ These are targets, not results. Record measurements in `docs/` and quote only me
 
 **Testing:** unit tests for domain logic, integration tests for data access and image processing, infrastructure assertions for security-critical settings, and a small end-to-end suite covering sign-in, upload, publish, and public view.
 
-**Observability:** structured logs with correlation IDs, tracing, one dashboard per environment, and alarms on error rate, latency, dead-letter queue depth, and queue age.
+**Observability:** structured logs with correlation IDs, tracing, one dashboard, and alarms on error rate, latency, dead-letter queue depth, and queue age.
 
 ---
 
@@ -250,27 +250,23 @@ These are targets, not results. Record measurements in `docs/` and quote only me
 
 | Environment | Purpose | Deployed |
 |---|---|---|
-| Development | Personal stack for working against real AWS services | Manually |
-| Staging | Production-like verification | Automatically on merge to `main` |
-| Production | Live site | After staging passes and a manual approval |
+| Local | Development and tests | `bun run dev` |
+| Production (`prod`) | Live site | Automatically on merge to `main` |
 
-Staging and production use separate AWS accounts.
+One AWS account and one deployed environment are enough for a single-operator site (D-9). The environment name is a CDK setting, so a staging environment can be added in its own account without restructuring.
 
 ```mermaid
 flowchart LR
   PR[Pull request] --> C[Lint, types, tests, build, CDK diff]
   C --> M[Merge to main]
-  M --> S[Deploy staging]
-  S --> E[End-to-end tests]
-  E --> G{Approval}
-  G --> P[Deploy production: canary]
+  M --> P[Deploy: canary]
   P --> H{Alarms healthy?}
   H -->|yes| F[Full traffic]
   H -->|no| R[Automatic rollback]
+  F --> S[Smoke and end-to-end tests]
 ```
 
 - `main` is protected, and changes arrive through pull requests with passing checks.
-- The build that passed staging is the build promoted to production.
 - API and site Lambdas shift traffic gradually and roll back automatically on alarms.
 - Database changes must be backward compatible so that rollback is always safe.
 
@@ -280,7 +276,7 @@ flowchart LR
 
 **Legend:** `[ ]` to do · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
 
-**Rules:** Mark a task `[~]` when starting it and keep at most two in progress. Mark it `[x]` only when it is merged, tested, and deployed to staging (once staging exists). Update this section in the same pull request as the work.
+**Rules:** Mark a task `[~]` when starting it. Mark it `[x]` only when it is merged, tested, and deployed (once deployment exists). Update this section in the same pull request as the work.
 
 | Milestone | Outcome | Status |
 |---|---|---|
@@ -296,18 +292,18 @@ flowchart LR
 - [x] M0-1 Review and approve this specification
 - [ ] M0-2 Resolve the open questions in section 8
 - [x] M0-3 Create the public GitHub repo and monorepo with linting, type checks, and tests
-- [ ] M0-4 Set up AWS accounts, admin access with MFA, and budget alerts
+- [~] M0-4 Set up the AWS account, admin access with MFA, and budget alerts
 - [ ] M0-5 Check Lambda concurrency quotas (new accounts can start low) and request increases
 - [ ] M0-6 Validate the monthly cost estimate
 - [ ] M0-7 Register the domain and set up DNS
 
 ### M1: Walking skeleton
-- [ ] M1-1 CDK app with per-environment configuration
-- [ ] M1-2 Placeholder Astro site on Lambda behind CloudFront, with HTTPS
-- [ ] M1-3 Placeholder API and admin app behind CloudFront
-- [ ] M1-4 GitHub OIDC deployment roles
+- [~] M1-1 CDK app with per-environment configuration
+- [~] M1-2 Placeholder Astro site on Lambda behind CloudFront, with HTTPS
+- [~] M1-3 Placeholder API and admin app behind CloudFront
+- [ ] M1-4 GitHub OIDC deployment role
 - [~] M1-5 Pull request checks (CDK diff to be added with AWS access)
-- [ ] M1-6 Staging deploy, smoke test, approval, and production deploy
+- [ ] M1-6 Automatic deploy on merge, followed by a smoke test
 
 ### M2: Image pipeline
 - [ ] M2-1 Table, buckets, queue, and dead-letter queue
@@ -364,7 +360,10 @@ flowchart LR
 | D-4 | Generate image sizes on upload | Resize on request | More storage, in exchange for predictable delivery and a simpler read path. | 2026-12-21 |
 | D-6 | Single region with global CDN | Multi-region | A regional outage affects uncached pages and the admin area. | 2026-12-21 |
 | D-7 | Compose AWS services directly with CDK | AWS Amplify (Gen 3) | More infrastructure to build and own, in exchange for control over caching, queues, and rollback, which this project exists to demonstrate. | 2026-12-21 |
-| D-8 | Bun as the toolchain | pnpm with Node.js, Vite, and Vitest | Newer tool with less AWS documentation, in exchange for one fast toolchain. Which runtime Lambda uses is Q-6. | 2026-12-21 |
+| D-8 | Bun as the toolchain | pnpm with Node.js, Vite, and Vitest | Newer tool with less AWS documentation, in exchange for one fast toolchain. Lambda itself runs Node.js (D-11). | 2026-12-21 |
+| D-9 | One AWS account and one deployed environment | Separate staging and production accounts | No production-like rehearsal before release, in exchange for simplicity suited to one operator. Mitigated by pull request checks, canary releases, and rollback. | 2026-12-21 |
+| D-10 | Region `us-east-1` | A region nearer the admin | Slightly slower admin requests from elsewhere, in exchange for keeping CloudFront certificates and everything else in one region. | 2026-12-21 |
+| D-11 | Bun-built bundles on Lambda's managed Node.js runtime | Bun as a custom runtime; Lambda Web Functions | Production runs a different runtime from development, in exchange for AWS patching it. Lambda code avoids Bun-only APIs. Web Functions can be revisited once CDK support is confirmed. | 2026-12-21 |
 
 Context: the project targets senior full-stack roles and expects about 100 visitors a month. Low idle cost matters, and container and Terraform experience will be shown elsewhere.
 
@@ -373,10 +372,7 @@ Context: the project targets senior full-stack roles and expects about 100 visit
 | ID | Question | Needed by |
 |---|---|---|
 | Q-1 | What is the domain? | M0-7 |
-| Q-2 | Which AWS region? Suggested: `us-east-1`, which also hosts CloudFront certificates. | M1-1 |
 | Q-3 | Should v1 include an About or Contact page? | M4-1 |
-| Q-5 | Should the Astro site use the new Lambda Web Functions instead of a standard Lambda function? Default: standard, unless CDK support and idle cost check out. | M1-2 |
-| Q-6 | Which runtime runs our code on Lambda? AWS has no managed Bun runtime. Options: Bun through a custom runtime or container that we patch ourselves, or Bun-built bundles on the managed Node.js runtime. Until decided, code that runs on Lambda avoids Bun-only APIs. | M1-2 |
 
 ### Change log
 
@@ -386,3 +382,4 @@ Context: the project targets senior full-stack roles and expects about 100 visit
 | 2026-12-21 | Confirmed D-1 (serverless) and D-5 (AWS CDK); closed Q-4 |
 | 2026-12-21 | Evaluated and declined Amplify (D-7); confirmed D-2, D-3, D-4, D-6; approved the spec; added Q-5 |
 | 2026-12-21 | Named the project 1F4F7; adopted Bun (D-8); added Q-6; clarified that publishing needs no rebuild; set up the monorepo locally |
+| 2026-12-21 | Chose one account and environment (D-9), `us-east-1` (D-10), and the Node.js Lambda runtime (D-11); closed Q-2, Q-5, Q-6 |

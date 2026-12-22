@@ -4,9 +4,11 @@
   "type": "module",
   "scripts": {
     "dev": "bun --watch src/dev.ts",
+    "build": "bun build src/lambda.ts --target=node --format=esm --minify --outdir=dist --entry-naming=[name].mjs",
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@hono/aws-lambda": "1.0.3",
     "hono": "catalog:"
   },
   "devDependencies": {

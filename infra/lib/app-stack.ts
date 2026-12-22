@@ -1,0 +1,32 @@
+import { CfnOutput, Stack, type StackProps } from "aws-cdk-lib";
+import type { Construct } from "constructs";
+import { AdminApp } from "./admin-app.ts";
+import { Api } from "./api.ts";
+import { PublicSite } from "./public-site.ts";
+
+export interface AppStackProps extends StackProps {
+  /** Directories holding the built output of each app. */
+  readonly artifacts: {
+    readonly web: string;
+    readonly admin: string;
+    readonly api: string;
+  };
+}
+
+export class AppStack extends Stack {
+  constructor(scope: Construct, id: string, props: AppStackProps) {
+    super(scope, id, props);
+
+    const site = new PublicSite(this, "PublicSite", {
+      artifact: props.artifacts.web,
+    });
+    const api = new Api(this, "Api", { artifact: props.artifacts.api });
+    const admin = new AdminApp(this, "AdminApp", {
+      artifact: props.artifacts.admin,
+      apiDomain: api.domain,
+    });
+
+    new CfnOutput(this, "SiteUrl", { value: site.url });
+    new CfnOutput(this, "AdminUrl", { value: admin.url });
+  }
+}

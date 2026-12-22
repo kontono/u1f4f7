@@ -19,4 +19,4 @@ bun run dev
 | Admin       | http://localhost:3000            |
 | API         | http://localhost:3001/api/health |
 
-`bun run check` runs formatting, lint, type checks, and tests. `bun run build` builds the apps.
+`bun run check` runs formatting, lint, type checks, and tests. `bun run synth` builds the apps and generates the CloudFormation template from `infra/`, without needing AWS credentials.
