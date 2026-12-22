@@ -1,5 +1,10 @@
 import { Duration, RemovalPolicy } from "aws-cdk-lib";
-import { BlockPublicAccess, Bucket, EventType } from "aws-cdk-lib/aws-s3";
+import {
+  BlockPublicAccess,
+  Bucket,
+  EventType,
+  HttpMethods,
+} from "aws-cdk-lib/aws-s3";
 import { SqsDestination } from "aws-cdk-lib/aws-s3-notifications";
 import { Queue } from "aws-cdk-lib/aws-sqs";
 import { Construct } from "constructs";
@@ -57,5 +62,15 @@ export class PhotoStorage extends Construct {
       EventType.OBJECT_CREATED,
       new SqsDestination(this.uploads),
     );
+  }
+
+  /** Lets pages on this site send files to the originals bucket. */
+  allowUploadsFrom(origin: string) {
+    this.originals.addCorsRule({
+      allowedOrigins: [origin],
+      allowedMethods: [HttpMethods.POST],
+      allowedHeaders: ["*"],
+      maxAge: 3600,
+    });
   }
 }

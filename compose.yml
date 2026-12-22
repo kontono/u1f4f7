@@ -1,4 +1,4 @@
-# Local services for `bun run test:integration`. Data is kept in memory only.
+# Local services for `bun run dev` and `bun run test:integration`. Data is kept in memory only.
 name: u1f4f7-test
 
 services:

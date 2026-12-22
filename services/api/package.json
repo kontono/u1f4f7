@@ -8,11 +8,15 @@
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1195.0",
+    "@aws-sdk/s3-presigned-post": "3.1195.0",
     "@hono/aws-lambda": "1.0.3",
+    "@u1f4f7/core": "workspace:*",
     "hono": "catalog:"
   },
   "devDependencies": {
     "@types/bun": "catalog:",
+    "@u1f4f7/image-processor": "workspace:*",
     "typescript": "catalog:"
   }
 }

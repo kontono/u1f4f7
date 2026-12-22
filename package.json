@@ -17,11 +17,11 @@
     }
   },
   "scripts": {
-    "dev": "bun run --filter '*' dev",
+    "dev": "docker compose up --detach --wait && bun run --filter '*' dev",
     "build": "bun run --filter '*' build",
     "typecheck": "bun run --filter '*' typecheck",
     "test": "bun test",
-    "test:integration": "docker compose up --detach --wait && bun test ./packages/core/integration/photos.ts",
+    "test:integration": "docker compose up --detach --wait && bun test ./packages/core/integration/photos.ts ./services/api/integration/api.ts",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

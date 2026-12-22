@@ -88,7 +88,7 @@ test(
   async () => {
     for (const token of ["", "Bearer not-a-token"]) {
       const headers = { Authorization: token };
-      const response = await fetch(`${admin}/api/me`, { headers });
+      const response = await fetch(`${admin}/api/collections`, { headers });
       expect(response.status).toBe(401);
     }
   },

@@ -2,6 +2,9 @@
   "name": "@u1f4f7/image-processor",
   "private": true,
   "type": "module",
+  "exports": {
+    "./handler": "./src/handler.ts"
+  },
   "scripts": {
     "build": "bun scripts/build.ts",
     "typecheck": "tsc"

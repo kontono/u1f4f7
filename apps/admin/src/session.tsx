@@ -1,5 +1,12 @@
 import { WebStorageStateStore } from "oidc-client-ts";
-import { createContext, type ReactNode, use, useEffect, useMemo } from "react";
+import {
+  createContext,
+  type ReactNode,
+  use,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import {
   AuthProvider,
   type AuthProviderProps,
@@ -24,6 +31,8 @@ export interface Session {
   signOut(): Promise<void>;
   /** Leaves for a page that adds a passkey, then comes back. */
   addPasskey(): void;
+  /** Came back from that page without a passkey: the sign-in was too old. */
+  passkeyRefused?: boolean;
   /** A valid access token, renewed if needed, or undefined if there is none. */
   getToken(): Promise<string | undefined>;
   /** Forgets a session that the server no longer accepts. */
@@ -92,6 +101,11 @@ function CognitoSession({
   children: ReactNode;
 }) {
   const auth = useAuth();
+  const [passkeyRefused] = useState(() => {
+    const { pathname, search } = window.location;
+    const result = new URLSearchParams(search).get("result");
+    return pathname === PASSKEY_ADDED_PATH && result === "invalid_session";
+  });
 
   useEffect(() => {
     const { pathname } = window.location;
@@ -111,6 +125,7 @@ function CognitoSession({
     return {
       status: statusOf(auth),
       email: auth.user?.profile.email,
+      passkeyRefused,
       signIn: () => auth.signinRedirect(),
       async signOut() {
         // Carry on if this fails, so signing out always works.
@@ -131,7 +146,7 @@ function CognitoSession({
       },
       endSession: () => auth.removeUser(),
     };
-  }, [auth, config]);
+  }, [auth, config, passkeyRefused]);
 
   return <SessionContext value={session}>{children}</SessionContext>;
 }

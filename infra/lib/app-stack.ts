@@ -34,11 +34,17 @@ export class AppStack extends Stack {
       artifact: props.artifacts.web,
       images: photos.derivatives,
     });
-    const api = new Api(this, "Api", { artifact: props.artifacts.api });
+    const api = new Api(this, "Api", {
+      artifact: props.artifacts.api,
+      database,
+      photos,
+    });
     const admin = new AdminApp(this, "AdminApp", {
       artifact: props.artifacts.admin,
       apiDomain: api.domain,
+      images: photos.derivatives,
     });
+    photos.allowUploadsFrom(admin.url);
 
     const auth = new Auth(this, "Auth", { adminUrl: admin.url });
     api.addAdminRoutes(auth);

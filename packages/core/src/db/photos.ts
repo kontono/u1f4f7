@@ -1,6 +1,9 @@
 import { ConditionalCheckFailedException } from "@aws-sdk/client-dynamodb";
 import {
+  BatchGetCommand,
+  type BatchGetCommandOutput,
   type DynamoDBDocumentClient,
+  paginateQuery,
   GetCommand,
   QueryCommand,
   UpdateCommand,
@@ -128,6 +131,65 @@ export class PhotoStore {
       photos: Items.map((item) => photoSchema.parse(item)),
       ...(LastEvaluatedKey && { cursor: LastEvaluatedKey.GSI1SK as string }),
     };
+  }
+
+  /** Every photo in a collection, in display order. */
+  async listInCollection(collectionId: string): Promise<Photo[]> {
+    const ids: string[] = [];
+    const pages = paginateQuery(
+      { client: this.db },
+      {
+        TableName: this.tableName,
+        IndexName: "GSI1",
+        KeyConditionExpression: "GSI1PK = :collection",
+        ExpressionAttributeValues: { ":collection": `COL#${collectionId}` },
+        ScanIndexForward: false,
+      },
+    );
+    for await (const { Items = [] } of pages) {
+      ids.push(...Items.map((item) => (item.SK as string).slice(6)));
+    }
+
+    const found = new Map<string, Photo>();
+    for (let start = 0; start < ids.length; start += 100) {
+      let keys: Record<string, unknown>[] | undefined = ids
+        .slice(start, start + 100)
+        .map(photoKey);
+      // DynamoDB may return part of a batch and ask for the rest again.
+      while (keys?.length) {
+        const result: BatchGetCommandOutput = await this.db.send(
+          new BatchGetCommand({
+            RequestItems: { [this.tableName]: { Keys: keys } },
+          }),
+        );
+        for (const item of result.Responses?.[this.tableName] ?? []) {
+          const photo = photoSchema.parse(item);
+          found.set(photo.id, photo);
+        }
+        keys = result.UnprocessedKeys?.[this.tableName]?.Keys;
+      }
+    }
+    return ids.flatMap((id) => found.get(id) ?? []);
+  }
+
+  /** Deletes a photo and takes it out of every collection (PHO-5). */
+  async delete(id: string): Promise<void> {
+    const { Items = [] } = await this.db.send(
+      new QueryCommand({
+        TableName: this.tableName,
+        IndexName: "GSI2",
+        KeyConditionExpression: "GSI2PK = :photo",
+        ExpressionAttributeValues: { ":photo": `PHOTO#${id}` },
+      }),
+    );
+    const keys = [
+      photoKey(id),
+      ...Items.map(({ PK, SK }) => ({ PK: PK as string, SK: SK as string })),
+    ];
+    await transact(
+      this.db,
+      keys.map((Key) => ({ Delete: { TableName: this.tableName, Key } })),
+    );
   }
 
   /** Returns undefined if the photo doesn't exist. */

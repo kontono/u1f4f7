@@ -4,10 +4,12 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./api": "./src/api.ts",
     "./collection": "./src/collection.ts",
     "./image": "./src/image.ts",
     "./photo": "./src/photo.ts",
     "./db": "./src/db/index.ts",
+    "./db/local": "./src/db/local.ts",
     "./rank": "./src/rank.ts",
     "./table": "./src/db/table.ts"
   },

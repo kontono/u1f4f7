@@ -149,7 +149,7 @@ flowchart LR
 
 ### Key flows
 
-**Upload.** The admin app requests an upload. The API creates a photo record and returns a short-lived presigned POST that enforces the size limit. The browser sends the file directly to S3. S3 notifies SQS, the processor writes the derivatives, and the record becomes `ready`. The admin app polls for status while any photo is in progress.
+**Upload.** The admin app requests an upload. The API creates a photo record and returns a short-lived presigned POST that enforces the size limit. The browser sends the file directly to S3. S3 notifies SQS, the processor writes the derivatives, and the record becomes `ready`. The admin app polls for status while any photo is in progress. If sending the file fails, the app deletes the record.
 
 **Processing.** An original's S3 key is its photo's ID. The processor checks the file's first bytes, decodes it once, and creates every size from plain pixels, so no metadata can carry over. If the photo is deleted meanwhile, the new files are removed.
 
@@ -214,7 +214,7 @@ Ranks are strings of digits, highest first. A new item's rank is the time it was
 
 ### Admin API
 
-All routes require a valid admin token. Inputs are validated with shared schemas, and lists are paginated.
+All routes require a valid admin token. Inputs are validated with shared schemas. The list of all photos is paginated; a collection returns all of its photos at once.
 
 | Method and path | Purpose |
 |---|---|
@@ -231,7 +231,7 @@ All routes require a valid admin token. Inputs are validated with shared schemas
 | `DELETE /api/collections/{id}` | Delete a collection |
 | `PUT /api/collections/{id}/photos/{photoId}` | Add or reposition a photo |
 | `DELETE /api/collections/{id}/photos/{photoId}` | Remove a photo |
-| `PUT /api/settings/featured` | Set the featured collection |
+| `PUT /api/settings/featured/{collectionId}` | Set the featured collection |
 
 ---
 
@@ -293,7 +293,7 @@ flowchart LR
 | M0 | Foundations are ready | In progress |
 | M1 | A trivial app deploys through the full pipeline | In progress |
 | M2 | An uploaded photo is processed automatically | In progress |
-| M3 | Photos and collections can be managed | Not started |
+| M3 | Photos and collections can be managed | In progress |
 | M4 | The public site is live | Not started |
 | M5 | Reliability and scale are proven | Not started |
 | M6 | The project is ready to show employers | Not started |
@@ -318,17 +318,17 @@ flowchart LR
 ### M2: Image pipeline
 - [x] M2-1 Table, buckets, queue, and dead-letter queue
 - [x] M2-2 Photo domain model and data access
-- [~] M2-3 Cognito and API authorization (AUTH-1 to AUTH-3)
-- [ ] M2-4 Upload endpoint with presigned POST (PHO-1)
+- [x] M2-3 Cognito and API authorization (AUTH-1 to AUTH-3)
+- [~] M2-4 Upload endpoint with presigned POST (PHO-1)
 - [x] M2-5 Image processor (IMG-1 to IMG-7)
-- [ ] M2-6 Failure handling, retry, and expiry of abandoned uploads (PHO-3)
+- [ ] M2-6 Failure handling, retry, and expiry of abandoned uploads (PHO-3). Until then, a failed or abandoned photo can be deleted and uploaded again.
 
 ### M3: Admin
-- [~] M3-1 Admin shell and sign-in (sign-in added with M2-3)
-- [ ] M3-2 Upload screen with progress and status (PHO-1 to PHO-3)
-- [ ] M3-3 Photo library, editing, and deletion (PHO-4 to PHO-6)
-- [ ] M3-4 Collections API (COL-1 to COL-7)
-- [ ] M3-5 Collection management and reordering screens (COL-1 to COL-7)
+- [~] M3-1 Admin shell and sign-in
+- [~] M3-2 Upload screen with progress and status (PHO-1 to PHO-3). Uploads into one collection at a time; choosing several and retrying a failed photo come later.
+- [~] M3-3 Photo library, editing, and deletion (PHO-4 to PHO-6). Alt text and deletion are done; titles, captions, and the library come later.
+- [~] M3-4 Collections API (COL-1 to COL-7). Creating, publishing, and featuring are done.
+- [~] M3-5 Collection management and reordering screens (COL-1 to COL-7). Creating, publishing, and featuring are done.
 
 ### M4: Public site
 - [ ] M4-1 Visual design: layout, typography, and photo grid
@@ -401,3 +401,4 @@ Context: the project targets senior full-stack roles and expects about 100 visit
 | 2026-12-22 | Every photo must belong to a collection, with "Untitled" as the default (COL-9); collections start newest upload first |
 | 2026-12-22 | Added the image processor; found the account's Lambda limit is 10; chose AVIF and JPEG without WebP (D-12) |
 | 2026-12-22 | Tested the image processor live; added admin sign-in with passkeys (D-13) and API authorization |
+| 2026-12-22 | Aimed for a minimum viable product first: added uploads and a minimal admin to create, fill, publish, and feature collections |

@@ -2,6 +2,7 @@
  * Runs the photo store against DynamoDB Local. Run with
  * `bun run test:integration`; `bun test` skips it because it needs Docker.
  */
+import { DeleteTableCommand } from "@aws-sdk/client-dynamodb";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
   DeleteCommand,
@@ -13,12 +14,13 @@ import { DEFAULT_COLLECTION_ID } from "../src/collection.ts";
 import {
   CollectionNotFoundError,
   CollectionStore,
+  FeaturedCollectionError,
   InvalidCursorError,
   PhotoStore,
 } from "../src/db/index.ts";
 import type { ImageInfo, NewPhoto } from "../src/photo.ts";
 import { rankBetween } from "../src/rank.ts";
-import { createLocalTable } from "./local-table.ts";
+import { createLocalDb, createLocalTable } from "../src/db/local.ts";
 
 const file = { fileName: "beach.jpg", contentType: "image/jpeg" } as const;
 const upload: NewPhoto = { ...file, collectionIds: [DEFAULT_COLLECTION_ID] };
@@ -30,13 +32,14 @@ const info: ImageInfo = {
 };
 const missing = crypto.randomUUID();
 
-let table: Awaited<ReturnType<typeof createLocalTable>>;
+const table = { db: createLocalDb(), tableName: "" };
 let photos: PhotoStore;
 let collections: CollectionStore;
 let clock: number;
 
 beforeEach(async () => {
-  table = await createLocalTable();
+  table.tableName = `test-${crypto.randomUUID()}`;
+  await createLocalTable(table.db, table.tableName);
   clock = Date.parse("2026-01-01T00:00:00Z");
   const now = () => new Date(clock);
   photos = new PhotoStore(table.db, table.tableName, now);
@@ -44,7 +47,7 @@ beforeEach(async () => {
   await collections.ensureDefault();
 });
 afterEach(async () => {
-  await table.drop();
+  await table.db.send(new DeleteTableCommand({ TableName: table.tableName }));
 });
 
 const remove = (id: string) =>
@@ -247,4 +250,69 @@ test("invalid values are never written", async () => {
     ...photo,
     status: "processing",
   });
+});
+
+test("a collection lists its photos in order, and deleting removes them", async () => {
+  const other = await collections.create({ title: "Street" });
+  const ids: string[] = [];
+  // More than one batch of reads.
+  for (let i = 0; i < 105; i++) {
+    clock += 1;
+    const collectionIds = [DEFAULT_COLLECTION_ID, ...(i ? [] : [other.id])];
+    ids.unshift((await photos.create({ ...file, collectionIds })).id);
+  }
+  const listed = async (id: string) =>
+    (await photos.listInCollection(id)).map((photo) => photo.id);
+  expect(await listed(DEFAULT_COLLECTION_ID)).toEqual(ids);
+
+  const first = ids.at(-1)!;
+  expect(await listed(other.id)).toEqual([first]);
+  await photos.delete(first);
+  expect(await photos.get(first)).toBeUndefined();
+  expect(await listed(other.id)).toEqual([]);
+  expect(await listed(DEFAULT_COLLECTION_ID)).toEqual(ids.slice(0, -1));
+});
+
+test("collections get unique URL names and are listed newest first", async () => {
+  const titles = ["Street", "Street!", "📷"];
+  const created = [];
+  for (const title of titles) {
+    clock += 1000;
+    created.push(await collections.create({ title }));
+  }
+  const [first, second, emoji] = created;
+
+  expect(first).toMatchObject({ slug: "street", status: "draft" });
+  expect(second!.slug).toMatch(/^street-[0-9a-f]{8}$/);
+  expect(emoji!.slug).toMatch(/^[0-9a-f]{8}$/);
+  expect((await collections.list()).map(({ title }) => title)).toEqual([
+    "📷",
+    "Street!",
+    "Street",
+    "Untitled",
+  ]);
+});
+
+test("only a published collection can be featured, and it stays published", async () => {
+  const one = await collections.create({ title: "One" });
+  const two = await collections.create({ title: "Two" });
+  expect(await collections.getFeaturedId()).toBeUndefined();
+  await expect(collections.setFeatured(one.id)).rejects.toThrow(
+    FeaturedCollectionError,
+  );
+
+  expect((await collections.setStatus(one.id, "published"))?.status).toBe(
+    "published",
+  );
+  await collections.setFeatured(one.id);
+  expect(await collections.getFeaturedId()).toBe(one.id);
+  await expect(collections.setStatus(one.id, "draft")).rejects.toThrow(
+    FeaturedCollectionError,
+  );
+  expect((await collections.get(one.id))?.status).toBe("published");
+
+  await collections.setStatus(two.id, "published");
+  await collections.setFeatured(two.id);
+  expect((await collections.setStatus(one.id, "draft"))?.status).toBe("draft");
+  expect(await collections.setStatus(missing, "published")).toBeUndefined();
 });

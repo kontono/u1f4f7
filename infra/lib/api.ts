@@ -5,7 +5,9 @@ import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations
 import { Code } from "aws-cdk-lib/aws-lambda";
 import { Construct } from "constructs";
 import type { Auth } from "./auth.ts";
+import type { Database } from "./database.ts";
 import { NodeFunction } from "./node-function.ts";
+import type { PhotoStorage } from "./photo-storage.ts";
 
 /** The admin API: Hono on Lambda behind an API Gateway HTTP API. */
 export class Api extends Construct {
@@ -13,13 +15,37 @@ export class Api extends Construct {
   private readonly gateway: HttpApi;
   private readonly integration: HttpLambdaIntegration;
 
-  constructor(scope: Construct, id: string, props: { artifact: string }) {
+  constructor(
+    scope: Construct,
+    id: string,
+    props: { artifact: string; database: Database; photos: PhotoStorage },
+  ) {
     super(scope, id);
+    const { database, photos } = props;
 
     const handler = new NodeFunction(this, "Handler", {
       code: Code.fromAsset(props.artifact),
       handler: "lambda.handler",
+      environment: {
+        TABLE_NAME: database.tableName,
+        ORIGINALS_BUCKET: photos.originals.bucketName,
+        IMAGES_BUCKET: photos.derivatives.bucketName,
+      },
     });
+    database.grant(
+      handler,
+      "dynamodb:BatchGetItem",
+      "dynamodb:ConditionCheckItem",
+      "dynamodb:DeleteItem",
+      "dynamodb:GetItem",
+      "dynamodb:PutItem",
+      "dynamodb:Query",
+      "dynamodb:UpdateItem",
+    );
+    // Upload links carry the API's own permission to add originals.
+    photos.originals.grantPut(handler);
+    photos.originals.grantDelete(handler);
+    photos.derivatives.grantDelete(handler, "images/*");
 
     const api = new HttpApi(this, "Gateway", { createDefaultStage: false });
     new HttpStage(this, "Stage", {

@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
-import { handler } from "./lambda.ts";
+
+for (const name of ["TABLE_NAME", "ORIGINALS_BUCKET", "IMAGES_BUCKET"]) {
+  process.env[name] = "test";
+}
+const { handler } = await import("./lambda.ts");
 
 type HandlerArgs = Parameters<typeof handler>;
 
