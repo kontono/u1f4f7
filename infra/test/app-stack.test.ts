@@ -60,6 +60,85 @@ test("every bucket blocks public access and requires TLS", () => {
   );
 });
 
+test("photos and the database outlive the stack and can be recovered", () => {
+  const kept = {
+    DeletionPolicy: "RetainExceptOnCreate",
+    UpdateReplacePolicy: "Retain",
+  };
+  template.resourcePropertiesCountIs(
+    "AWS::S3::Bucket",
+    { VersioningConfiguration: { Status: "Enabled" } },
+    1,
+  );
+  const keptBuckets = template.findResources("AWS::S3::Bucket", kept);
+  expect(Object.keys(keptBuckets)).toHaveLength(2);
+
+  template.hasResource("AWS::DynamoDB::GlobalTable", {
+    ...kept,
+    Properties: {
+      Replicas: [
+        {
+          DeletionProtectionEnabled: true,
+          PointInTimeRecoverySpecification: {
+            PointInTimeRecoveryEnabled: true,
+          },
+        },
+      ],
+    },
+  });
+});
+
+test("uploads are queued, and set aside after three failed attempts", () => {
+  template.hasResourceProperties("Custom::S3BucketNotifications", {
+    BucketName: { Ref: Match.stringLikeRegexp("PhotosOriginals") },
+    NotificationConfiguration: {
+      QueueConfigurations: [
+        {
+          Events: ["s3:ObjectCreated:*"],
+          QueueArn: {
+            "Fn::GetAtt": [Match.stringLikeRegexp("PhotosUploads"), "Arn"],
+          },
+        },
+      ],
+    },
+  });
+  template.hasResourceProperties("AWS::SQS::Queue", {
+    RedrivePolicy: {
+      maxReceiveCount: 3,
+      deadLetterTargetArn: {
+        "Fn::GetAtt": [Match.stringLikeRegexp("PhotosFailedUploads"), "Arn"],
+      },
+    },
+  });
+});
+
+test("CloudFront can read resized photos but never originals", () => {
+  const readable = Object.values(
+    template.findResources("AWS::S3::BucketPolicy", {
+      Properties: {
+        PolicyDocument: {
+          Statement: Match.arrayWith([
+            Match.objectLike({
+              Action: "s3:GetObject",
+              Principal: { Service: "cloudfront.amazonaws.com" },
+            }),
+          ]),
+        },
+      },
+    }),
+  ).map((policy) => policy.Properties.Bucket.Ref as string);
+
+  expect(readable.some((id) => id.startsWith("PhotosDerivatives"))).toBe(true);
+  expect(readable.some((id) => id.startsWith("PhotosOriginals"))).toBe(false);
+  template.hasResourceProperties("AWS::CloudFront::Distribution", {
+    DistributionConfig: {
+      CacheBehaviors: Match.arrayWith([
+        Match.objectLike({ PathPattern: "/images/*" }),
+      ]),
+    },
+  });
+});
+
 test("the site's Lambda can only be reached through CloudFront", () => {
   template.allResourcesProperties("AWS::Lambda::Url", { AuthType: "AWS_IAM" });
 

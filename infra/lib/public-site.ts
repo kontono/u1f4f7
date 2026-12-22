@@ -26,6 +26,7 @@ import {
   CacheControl,
   Source,
 } from "aws-cdk-lib/aws-s3-deployment";
+import type { IBucket } from "aws-cdk-lib/aws-s3";
 import { Construct } from "constructs";
 import { NodeFunction } from "./node-function.ts";
 import { StaticBucket } from "./static-bucket.ts";
@@ -37,7 +38,11 @@ const WEB_ADAPTER_LAYER = "753240598075:layer:LambdaAdapterLayerArm64:30";
 export class PublicSite extends Construct {
   readonly url: string;
 
-  constructor(scope: Construct, id: string, props: { artifact: string }) {
+  constructor(
+    scope: Construct,
+    id: string,
+    props: { artifact: string; images: IBucket },
+  ) {
     super(scope, id);
 
     const server = new NodeFunction(this, "Server", {
@@ -62,12 +67,13 @@ export class PublicSite extends Construct {
     });
 
     const assets = new StaticBucket(this, "Assets");
-    const assetBehavior = {
-      origin: S3BucketOrigin.withOriginAccessControl(assets),
+    const filesFrom = (bucket: IBucket) => ({
+      origin: S3BucketOrigin.withOriginAccessControl(bucket),
       viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
       cachePolicy: CachePolicy.CACHING_OPTIMIZED,
       responseHeadersPolicy: ResponseHeadersPolicy.SECURITY_HEADERS,
-    };
+    });
+    const assetBehavior = filesFrom(assets);
 
     const distribution = new Distribution(this, "Cdn", {
       comment: `${Stack.of(this).stackName} public site`,
@@ -95,6 +101,8 @@ export class PublicSite extends Construct {
       additionalBehaviors: {
         "/_astro/*": assetBehavior,
         "/favicon.svg": assetBehavior,
+        // The path is also the S3 key, so no rewriting is needed.
+        "/images/*": filesFrom(props.images),
       },
     });
 

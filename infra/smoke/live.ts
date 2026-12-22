@@ -47,6 +47,16 @@ test(
 );
 
 test(
+  "image requests go to photo storage",
+  async () => {
+    // S3 answers 403 for a missing file; the site's Lambda would answer 404.
+    const response = await fetch(`${site}/images/smoke-${crypto.randomUUID()}`);
+    expect(response.status).toBe(403);
+  },
+  options,
+);
+
+test(
   "admin page and its script load",
   async () => {
     const page = await fetch(admin);
