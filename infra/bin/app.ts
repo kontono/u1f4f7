@@ -17,6 +17,7 @@ const site = new AppStack(app, `u1f4f7-${environment}`, {
     web: join(root, "apps/web/dist"),
     admin: join(root, "apps/admin/dist"),
     api: join(root, "services/api/dist"),
+    imageProcessor: join(root, "services/image-processor/dist"),
   },
 });
 

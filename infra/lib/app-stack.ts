@@ -3,6 +3,7 @@ import type { Construct } from "constructs";
 import { AdminApp } from "./admin-app.ts";
 import { Api } from "./api.ts";
 import { Database } from "./database.ts";
+import { ImageProcessor } from "./image-processor.ts";
 import { PhotoStorage } from "./photo-storage.ts";
 import { PublicSite } from "./public-site.ts";
 
@@ -12,6 +13,7 @@ export interface AppStackProps extends StackProps {
     readonly web: string;
     readonly admin: string;
     readonly api: string;
+    readonly imageProcessor: string;
   };
 }
 
@@ -19,8 +21,13 @@ export class AppStack extends Stack {
   constructor(scope: Construct, id: string, props: AppStackProps) {
     super(scope, id, props);
 
-    new Database(this, "Database");
+    const database = new Database(this, "Database");
     const photos = new PhotoStorage(this, "Photos");
+    new ImageProcessor(this, "ImageProcessor", {
+      artifact: props.artifacts.imageProcessor,
+      database,
+      photos,
+    });
 
     const site = new PublicSite(this, "PublicSite", {
       artifact: props.artifacts.web,
