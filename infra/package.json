@@ -11,6 +11,7 @@
   },
   "devDependencies": {
     "@types/bun": "catalog:",
+    "@u1f4f7/core": "workspace:*",
     "aws-cdk": "2.1151.0",
     "aws-cdk-lib": "2.279.0",
     "constructs": "10.8.1",

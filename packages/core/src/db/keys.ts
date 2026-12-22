@@ -1,0 +1,18 @@
+/** Keys of the items in the table. SPEC.md section 4 lists them all. */
+export const photoKey = (id: string) => ({ PK: `PHOTO#${id}`, SK: "META" });
+export const collectionKey = (id: string) => ({ PK: `COL#${id}`, SK: "META" });
+export const slugKey = (slug: string) => ({ PK: `SLUG#${slug}`, SK: "META" });
+
+/** "This photo is in this collection, at this position." */
+export const membership = (
+  collectionId: string,
+  photoId: string,
+  rank: string,
+) => ({
+  PK: `COL#${collectionId}`,
+  SK: `PHOTO#${photoId}`,
+  GSI1PK: `COL#${collectionId}`,
+  GSI1SK: `${rank}#${photoId}`,
+  GSI2PK: `PHOTO#${photoId}`,
+  rank,
+});
