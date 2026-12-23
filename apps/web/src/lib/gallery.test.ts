@@ -37,13 +37,12 @@ test("the menu lists published collections, except the one on the home page", as
       (link) => link.collection,
     );
   expect(await listed("sea")).toEqual([street]);
-  expect(await listed()).toEqual([sea]);
+  expect(await listed()).toEqual([street, sea]);
 });
 
-test("home is the featured collection, or else the first published", async () => {
+test("home is the featured collection, and nothing else stands in for it", async () => {
   expect(await gallery([draft, street, sea], "sea").home()).toBe(sea);
-  expect(await gallery([draft, street, sea]).home()).toBe(street);
-  expect(await gallery([draft]).home()).toBeUndefined();
+  expect(await gallery([draft, street, sea]).home()).toBeUndefined();
 });
 
 test("photos that aren't ready are left out", async () => {
