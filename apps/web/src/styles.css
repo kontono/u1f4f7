@@ -243,13 +243,21 @@ main > .filmstrip {
       animation-range: exit-crossing 0% exit-crossing var(--shrink);
     }
 
-    /* The other photos appear as the first one reaches full width. */
+    /*
+     * As the first photo reaches full width, the others appear and the dark
+     * behind them turns white.
+     */
+    .home .filmstrip,
     .home .filmstrip > * {
-      animation-name: appear;
+      animation-name: lighten;
       animation-timing-function: linear;
       animation-fill-mode: both;
       animation-timeline: --hero;
       animation-range: exit-crossing 0% exit-crossing var(--shrink);
+    }
+
+    .home .filmstrip > * {
+      animation-name: appear;
     }
   }
 }
@@ -258,6 +266,13 @@ main > .filmstrip {
   from {
     /* tan(atan2()) divides two lengths, which calc() can't do everywhere. */
     transform: scale(tan(atan2(var(--start), var(--fit))));
+  }
+}
+
+@keyframes lighten {
+  from,
+  75% {
+    background-color: var(--background);
   }
 }
 
