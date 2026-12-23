@@ -132,14 +132,16 @@ main > .filmstrip {
   position: sticky;
   bottom: 0;
   align-self: end;
-  padding: 5rem var(--edge) 1.25rem;
-  /* Just enough for large text to reach 3:1 over a white photo (WCAG). */
-  background: linear-gradient(transparent, rgb(0 0 0 / 45%) 5rem);
+  padding: 1.25rem var(--edge);
   font-size: clamp(3rem, 10cqw, 9rem);
   letter-spacing: -0.045em;
   line-height: 1;
   overflow-wrap: anywhere;
   text-align: right;
+  /* A crisp edge and a wide, soft shadow, to lift the text off the photo. */
+  text-shadow:
+    0 1px 3px rgb(0 0 0 / 30%),
+    0 4px 28px rgb(0 0 0 / 40%);
   text-wrap: balance;
   pointer-events: none;
 }
