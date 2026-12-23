@@ -62,20 +62,14 @@ button {
 
 main {
   container: page / inline-size;
+  display: flow-root;
   min-height: 100vh;
   outline: none;
-  /* Always opaque, so a page can fade in over the one before it. */
+  /*
+   * Always opaque, so a page can fade in over the one before it. Dark, because
+   * it can show behind the browser's own bars, as in Safari on iOS 26.
+   */
   background: var(--background);
-}
-
-/* Photos are shown on a soft white; everything else stays dark. */
-main:has(.filmstrip) {
-  background: var(--wall);
-}
-
-/* Black behind the header at the top, where no photo is under it. */
-main:has(> .filmstrip) {
-  background: linear-gradient(#000 var(--bar), var(--wall) 0);
 }
 
 main.leaving {
@@ -98,9 +92,12 @@ img {
   background-size: cover;
 }
 
+/* Photos are shown on a soft white; everything else stays dark. */
 .filmstrip {
   display: grid;
+  align-content: start;
   gap: var(--gap);
+  background: var(--wall);
 }
 
 @container page (min-width: 48rem) {
@@ -111,7 +108,8 @@ img {
 
 /* Starts below the header, except on the home page. */
 main > .filmstrip {
-  padding-top: var(--bar);
+  min-height: calc(100vh - var(--bar));
+  margin-top: var(--bar);
 }
 
 /*
@@ -159,21 +157,50 @@ main > .filmstrip {
  * animation, it just fills the screen and scrolls away.
  */
 
+/*
+ * Turns these into pixels before they're divided below. Safari gets the wrong
+ * answer when the two lengths have different units.
+ */
+@property --fit {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --start {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 .home {
+  /*
+   * The whole screen, including behind Safari's address bar on iOS 26, so the
+   * white below the photo doesn't show through it. Even 100lvh ends too early
+   * there, so this adds a multiple of the space that browser bars take up,
+   * which is none on desktop.
+   */
+  --screen: calc(100svh + 3 * (100lvh - 100svh));
   /* The photo's height at full width, and at the start. */
   --fit: calc(100cqw / var(--ratio));
-  --start: max(100svh, 1.2 * var(--fit));
+  --start: max(var(--screen), 1.2 * var(--fit));
   --shrink: calc(var(--start) - var(--fit));
 
+  display: grid;
+  grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(0, 1fr);
   /* Leaves room to finish shrinking when there are few photos. */
-  min-height: calc(100svh + var(--shrink));
+  min-height: calc(var(--screen) + var(--shrink));
   timeline-scope: --hero;
 }
 
 .hero {
   height: var(--start);
-  margin-bottom: var(--gap);
   overflow: clip;
+}
+
+.home .filmstrip {
+  padding-top: var(--gap);
 }
 
 .hero-frame,
@@ -216,13 +243,21 @@ main > .filmstrip {
       animation-range: exit-crossing 0% exit-crossing var(--shrink);
     }
 
-    /* The other photos appear as the first one reaches full width. */
-    .home .filmstrip {
-      animation-name: appear;
+    /*
+     * As the first photo reaches full width, the others appear and the dark
+     * behind them turns white.
+     */
+    .home .filmstrip,
+    .home .filmstrip > * {
+      animation-name: lighten;
       animation-timing-function: linear;
       animation-fill-mode: both;
       animation-timeline: --hero;
       animation-range: exit-crossing 0% exit-crossing var(--shrink);
+    }
+
+    .home .filmstrip > * {
+      animation-name: appear;
     }
   }
 }
@@ -231,6 +266,13 @@ main > .filmstrip {
   from {
     /* tan(atan2()) divides two lengths, which calc() can't do everywhere. */
     transform: scale(tan(atan2(var(--start), var(--fit))));
+  }
+}
+
+@keyframes lighten {
+  from,
+  75% {
+    background-color: var(--background);
   }
 }
 
