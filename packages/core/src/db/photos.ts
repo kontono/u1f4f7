@@ -21,8 +21,8 @@ import {
   photoSchema,
   type ReadyPhoto,
 } from "../photo.ts";
-import { topRank } from "../rank.ts";
-import { collectionKey, membership, photoKey } from "./keys.ts";
+import { rankBetween, topRank } from "../rank.ts";
+import { collectionKey, membership, membershipKey, photoKey } from "./keys.ts";
 import { transact } from "./transaction.ts";
 
 export interface PhotoPage {
@@ -38,6 +38,11 @@ export class InvalidCursorError extends Error {
 
 export class CollectionNotFoundError extends Error {
   override name = "CollectionNotFoundError";
+}
+
+/** Thrown when a change would leave a photo in no collection (COL-9). */
+export class LastCollectionError extends Error {
+  override name = "LastCollectionError";
 }
 
 const LIST = "PHOTOS";
@@ -137,11 +142,160 @@ export class PhotoStore {
 
   /** Every photo in a collection, in display order. */
   async listInCollection(collectionId: string): Promise<Photo[]> {
-    const ids: string[] = [];
-    for await (const page of this.idsInCollection(collectionId)) {
-      ids.push(...page);
+    const members = await this.members(collectionId);
+    return this.getMany(members.map(({ id }) => id));
+  }
+
+  /** Which of the given collections contain a photo. */
+  async collectionsWith(id: string, collectionIds: string[]) {
+    // The index that lists a photo's collections can lag behind a change that
+    // was just made, so look for each membership in the table instead.
+    const items = await this.batchGet(
+      collectionIds.map((collectionId) => membershipKey(collectionId, id)),
+    );
+    const found = new Set(items.map(({ PK }) => PK));
+    return collectionIds.filter((c) => found.has(membershipKey(c, id).PK));
+  }
+
+  /**
+   * Adds a photo to the top of a collection. Does nothing if it's already
+   * there. Returns false if the photo or the collection doesn't exist.
+   */
+  async addToCollection(id: string, collectionId: string): Promise<boolean> {
+    const TableName = this.tableName;
+    const added = await transact(this.db, [
+      {
+        ConditionCheck: {
+          TableName,
+          Key: collectionKey(collectionId),
+          ConditionExpression: "attribute_exists(PK)",
+        },
+      },
+      {
+        Put: {
+          TableName,
+          Item: membership(collectionId, id, topRank(this.now())),
+          ConditionExpression: "attribute_not_exists(PK)",
+        },
+      },
+      {
+        Update: {
+          TableName,
+          Key: photoKey(id),
+          UpdateExpression: "ADD collectionCount :one",
+          ConditionExpression: "attribute_exists(PK)",
+          ExpressionAttributeValues: { ":one": 1 },
+        },
+      },
+    ]);
+    return added || (await this.isIn(id, collectionId));
+  }
+
+  /**
+   * Takes a photo out of a collection. Does nothing if it isn't there, and
+   * throws LastCollectionError if it isn't in any other (COL-3).
+   */
+  async removeFromCollection(id: string, collectionId: string): Promise<void> {
+    const TableName = this.tableName;
+    const removed = await transact(this.db, [
+      {
+        Delete: {
+          TableName,
+          Key: membershipKey(collectionId, id),
+          ConditionExpression: "attribute_exists(PK)",
+        },
+      },
+      {
+        Update: {
+          TableName,
+          Key: photoKey(id),
+          UpdateExpression: "ADD collectionCount :minusOne",
+          ConditionExpression: "collectionCount > :one",
+          ExpressionAttributeValues: { ":minusOne": -1, ":one": 1 },
+        },
+      },
+    ]);
+    if (!removed && (await this.isIn(id, collectionId))) {
+      throw new LastCollectionError(
+        "This is the photo's only collection. Add it to another one first.",
+      );
     }
-    return this.getMany(ids);
+  }
+
+  private async isIn(id: string, collectionId: string): Promise<boolean> {
+    return (await this.collectionsWith(id, [collectionId])).length > 0;
+  }
+
+  /**
+   * Moves a photo within a collection: right after another photo, or to the
+   * top if `afterId` is null (COL-4). Changes only the moved photo's record.
+   * Returns false if either photo isn't in the collection.
+   */
+  async move(
+    collectionId: string,
+    id: string,
+    afterId: string | null,
+  ): Promise<boolean> {
+    const members = await this.members(collectionId);
+    const others = members.filter((member) => member.id !== id);
+    if (others.length === members.length) return false;
+
+    let rank = topRank(this.now());
+    if (afterId !== null) {
+      const index = others.findIndex((member) => member.id === afterId);
+      if (index < 0) return false;
+      rank = rankBetween(others[index]!.rank, others[index + 1]?.rank);
+    }
+
+    try {
+      await this.db.send(
+        new UpdateCommand({
+          TableName: this.tableName,
+          Key: membershipKey(collectionId, id),
+          UpdateExpression: "SET #rank = :rank, GSI1SK = :sort",
+          // The photo may have been deleted since it was read.
+          ConditionExpression: "attribute_exists(PK)",
+          ExpressionAttributeNames: { "#rank": "rank" },
+          ExpressionAttributeValues: {
+            ":rank": rank,
+            ":sort": membership(collectionId, id, rank).GSI1SK,
+          },
+        }),
+      );
+      return true;
+    } catch (error) {
+      if (error instanceof ConditionalCheckFailedException) return false;
+      throw error;
+    }
+  }
+
+  /**
+   * A collection's photo IDs and ranks, in display order. Reads the table
+   * instead of the index, which can lag behind a change that was just made.
+   */
+  private async members(
+    collectionId: string,
+  ): Promise<{ id: string; rank: string }[]> {
+    const items: Record<string, unknown>[] = [];
+    const pages = paginateQuery(
+      { client: this.db },
+      {
+        TableName: this.tableName,
+        KeyConditionExpression: "PK = :collection AND begins_with(SK, :photo)",
+        ExpressionAttributeValues: {
+          ":collection": `COL#${collectionId}`,
+          ":photo": "PHOTO#",
+        },
+        ConsistentRead: true,
+      },
+    );
+    for await (const { Items = [] } of pages) items.push(...Items);
+    return items
+      .sort((a, b) => ((a.GSI1SK as string) < (b.GSI1SK as string) ? 1 : -1))
+      .map(({ SK, rank }) => ({
+        id: (SK as string).slice("PHOTO#".length),
+        rank: rank as string,
+      }));
   }
 
   /** The first photo in a collection that is ready to show, if any. */
@@ -175,26 +329,37 @@ export class PhotoStore {
 
   /** Keeps the given order, leaving out photos that don't exist. */
   private async getMany(ids: string[]): Promise<Photo[]> {
-    const found = new Map<string, Photo>();
-    for (let start = 0; start < ids.length; start += 100) {
-      let keys: Record<string, unknown>[] | undefined = ids
-        .slice(start, start + 100)
-        .map(photoKey);
+    const items = await this.batchGet(ids.map(photoKey));
+    const found = new Map(
+      items.map((item) => [item.PK, photoSchema.parse(item)]),
+    );
+    return ids.flatMap((id) => found.get(photoKey(id).PK) ?? []);
+  }
+
+  /** Reads any number of items, in no particular order. */
+  private async batchGet(
+    allKeys: { PK: string; SK: string }[],
+  ): Promise<Record<string, unknown>[]> {
+    const items: Record<string, unknown>[] = [];
+    for (let start = 0; start < allKeys.length; start += 100) {
+      let keys: Record<string, unknown>[] | undefined = allKeys.slice(
+        start,
+        start + 100,
+      );
       // DynamoDB may return part of a batch and ask for the rest again.
       while (keys?.length) {
         const result: BatchGetCommandOutput = await this.db.send(
           new BatchGetCommand({
-            RequestItems: { [this.tableName]: { Keys: keys } },
+            RequestItems: {
+              [this.tableName]: { Keys: keys, ConsistentRead: true },
+            },
           }),
         );
-        for (const item of result.Responses?.[this.tableName] ?? []) {
-          const photo = photoSchema.parse(item);
-          found.set(photo.id, photo);
-        }
+        items.push(...(result.Responses?.[this.tableName] ?? []));
         keys = result.UnprocessedKeys?.[this.tableName]?.Keys;
       }
     }
-    return ids.flatMap((id) => found.get(id) ?? []);
+    return items;
   }
 
   /** Deletes a photo and takes it out of every collection (PHO-5). */

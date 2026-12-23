@@ -5,6 +5,7 @@
   --line: light-dark(#ddd, #383838);
   --surface: light-dark(#f6f6f6, #202020);
   --error: light-dark(#b3261e, #ff8a80);
+  --hero: light-dark(#fbf0dc, #33291a);
   font:
     16px/1.5 system-ui,
     sans-serif;
@@ -103,7 +104,7 @@ button.quiet {
   font-size: 0.875rem;
 }
 
-input:not([type="file"]),
+input:not([type="file"], [type="checkbox"]),
 textarea {
   width: 100%;
   padding: 0.4rem 0.6rem;
@@ -222,7 +223,177 @@ textarea {
   text-align: center;
 }
 
-.photo form {
-  display: grid;
+.moving {
+  z-index: 1;
+  opacity: 0.8;
+}
+
+.handle {
+  /* Holding a photo on a phone would otherwise open the browser's menu. */
+  -webkit-touch-callout: none;
+  border-radius: 6px;
+  cursor: grab;
+  user-select: none;
+}
+
+.moving .handle {
+  cursor: grabbing;
+}
+
+.handle img {
+  display: block;
+}
+
+/* The photo that opens the page. The shadow extends the background past the
+   edges, so the item stays in line with the others. */
+.hero {
+  border-radius: 6px;
+  background: var(--hero);
+  box-shadow: 0 0 0 0.6rem var(--hero);
+}
+
+.editable {
+  max-width: 100%;
+  margin: 0 -0.4rem;
+  padding: 0.1rem 0.4rem;
+  border-color: transparent;
+  font: inherit;
+  text-align: left;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+
+.editable:hover {
+  border-color: var(--line);
+}
+
+.editable em {
+  color: var(--muted);
+}
+
+.photo .editable,
+.photo .editing {
+  align-self: start;
+  font-size: 0.875rem;
+}
+
+.editing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
   gap: 0.5rem;
+  width: 100%;
+}
+
+.editing :is(input, textarea) {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+}
+
+.editing [role="alert"] {
+  flex-basis: 100%;
+  font-size: 0.875rem;
+  font-weight: normal;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  position: relative;
+  font-size: 0.875rem;
+}
+
+.info {
+  display: grid;
+  padding: 0.3rem;
+  border: none;
+  border-radius: 50%;
+  color: var(--muted);
+}
+
+.info:is(:hover, :focus) {
+  color: var(--text);
+}
+
+/* Above the heading and as wide as the photo, so it always fits on screen. */
+[role="tooltip"] {
+  position: absolute;
+  z-index: 2;
+  bottom: 100%;
+  left: 0;
+  max-width: 100%;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  background: light-dark(#1a1a1a, #ededed);
+  color: light-dark(#fff, #141414);
+  font-size: 0.8125rem;
+  visibility: hidden;
+}
+
+.info:is(:hover, :focus) + [role="tooltip"],
+[role="tooltip"]:hover {
+  visibility: visible;
+}
+
+/* At the bottom, so the buttons line up across a row of photos. */
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: auto;
+}
+
+.icon {
+  display: grid;
+  padding: 0.6rem;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+.icon:hover {
+  border-color: var(--line);
+  color: var(--text);
+}
+
+.danger:hover {
+  color: var(--error);
+}
+
+.menu {
+  position: absolute;
+  inset: auto;
+  min-width: 10rem;
+  max-width: min(18rem, 100vw - 1rem);
+  max-height: 18rem;
+  margin: 0;
+  padding: 0.3rem;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  outline: none;
+  background: light-dark(#fff, #1c1c1c);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 15%);
+  color: inherit;
+  font-size: 0.875rem;
+}
+
+.menu label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.menu label:hover {
+  background: var(--surface);
+}
+
+.menu input {
+  flex: none;
+  margin: 0;
 }

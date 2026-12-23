@@ -6,6 +6,7 @@ import { beforeEach, expect, test } from "bun:test";
 import type {
   CollectionList,
   CollectionWithPhotos,
+  PhotoCollections,
   StartedUpload,
 } from "@u1f4f7/core/api";
 import { CollectionStore, PhotoStore } from "@u1f4f7/core/db";
@@ -81,6 +82,26 @@ test("a collection can be created, filled, published, and featured", async () =>
     { id: photo.id, alt: "Black sand" },
   ]);
 
+  const second = await call<StartedUpload>("POST", "/photos", {
+    fileName: "ice.jpg",
+    contentType: "image/jpeg",
+    collectionIds: [id],
+  });
+  const moved = await call("PUT", `/collections/${id}/photos/${photo.id}`, {
+    afterId: null,
+  });
+  expect(moved.status).toBe(204);
+  await call("PATCH", `/collections/${id}`, { title: "Iceland 2026" });
+  const changed = await call<CollectionWithPhotos>("GET", `/collections/${id}`);
+  expect(changed.data.collection).toMatchObject({
+    title: "Iceland 2026",
+    slug: "iceland",
+  });
+  expect(changed.data.photos.map((p) => p.id)).toEqual([
+    photo.id,
+    second.data.photo.id,
+  ]);
+
   expect((await call("PUT", `/settings/featured/${id}`)).status).toBe(409);
   await call("PATCH", `/collections/${id}`, { status: "published" });
   expect((await call("PUT", `/settings/featured/${id}`)).status).toBe(204);
@@ -112,6 +133,35 @@ test("a photo is only forgotten once its files are deleted", async () => {
   expect((await call("DELETE", `/photos/${id}`)).status).toBe(204);
 });
 
+test("a photo's collections can be changed", async () => {
+  await call("GET", "/collections");
+  const created = await call<{ id: string }>("POST", "/collections", {
+    title: "Street",
+  });
+  const street = created.data.id;
+  const { data } = await call<StartedUpload>("POST", "/photos", {
+    fileName: "a.png",
+    contentType: "image/png",
+    collectionIds: ["untitled"],
+  });
+  const photoId = data.photo.id;
+  const chosen = async () =>
+    (await call<PhotoCollections>("GET", `/photos/${photoId}/collections`)).data
+      .collectionIds;
+
+  const added = await call("POST", `/collections/${street}/photos`, {
+    photoId,
+  });
+  expect(added.status).toBe(204);
+  expect(await chosen()).toEqual([street, "untitled"]);
+
+  const remove = (id: string) =>
+    call("DELETE", `/collections/${id}/photos/${photoId}`);
+  expect((await remove("untitled")).status).toBe(204);
+  expect((await remove(street)).status).toBe(409);
+  expect(await chosen()).toEqual([street]);
+});
+
 test("bad requests explain what's wrong", async () => {
   const missing = crypto.randomUUID();
   const file = { fileName: "a.gif", contentType: "image/gif" };
@@ -127,7 +177,17 @@ test("bad requests explain what's wrong", async () => {
     ],
     [404, "GET", `/collections/${missing}`, undefined],
     [404, "PATCH", `/collections/${missing}`, { status: "draft" }],
+    [400, "PATCH", `/collections/${missing}`, {}],
+    [404, "POST", `/collections/${missing}/photos`, { photoId: missing }],
+    [400, "POST", `/collections/${missing}/photos`, {}],
     [404, "PATCH", `/photos/${missing}`, { alt: "x" }],
+    [
+      404,
+      "PUT",
+      `/collections/${missing}/photos/${missing}`,
+      { afterId: null },
+    ],
+    [400, "PUT", `/collections/${missing}/photos/${missing}`, {}],
   ] as const;
   for (const [status, method, path, body] of cases) {
     const response = await call<{ message: string }>(method, path, body);

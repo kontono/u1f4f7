@@ -3,7 +3,8 @@ import type { Collection } from "@u1f4f7/core/collection";
 import { type DragEvent, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useApi } from "./api.tsx";
-import { PhotoCard } from "./PhotoCard.tsx";
+import { EditableText } from "./EditableText.tsx";
+import { PhotoGrid } from "./PhotoGrid.tsx";
 import { problemWith, useUploads } from "./uploads.tsx";
 
 export function CollectionPage() {
@@ -20,15 +21,20 @@ export function CollectionPage() {
       {!data && !error && <p role="status">Loading…</p>}
       {data && (
         <>
-          <h1>{data.collection.title}</h1>
+          <h1>
+            <EditableText
+              // Another collection starts with its own, closed field.
+              key={id}
+              label="Collection name"
+              value={data.collection.title}
+              maxLength={200}
+              onSave={(title) => api.updateCollection(id, { title })}
+            />
+          </h1>
           <Visibility collection={data.collection} />
           <UploadArea collectionId={id} />
           {data.photos.length === 0 && <p>No photos yet.</p>}
-          <ul className="photos">
-            {data.photos.map((photo) => (
-              <PhotoCard key={photo.id} photo={photo} />
-            ))}
-          </ul>
+          <PhotoGrid key={id} collectionId={id} photos={data.photos} />
         </>
       )}
     </>
@@ -44,7 +50,7 @@ function Visibility({
   const { data } = useQuery(api.collections());
   const setStatus = useMutation({
     mutationFn: (next: Collection["status"]) =>
-      api.setCollectionStatus(id, next),
+      api.updateCollection(id, { status: next }),
   });
   const feature = useMutation({ mutationFn: () => api.featureCollection(id) });
   const error = setStatus.error ?? feature.error;
