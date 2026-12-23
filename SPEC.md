@@ -78,7 +78,7 @@ Requirement IDs are referenced by the tracker, commits, and pull requests.
 |---|---|
 | COL-1 | Create, rename, describe, and delete collections. Deleting a collection does not delete its photos; any that were only in it move to "Untitled". |
 | COL-2 | Slugs are generated from the title, are editable, and are unique. Renaming a collection keeps its slug, so links to it still work. |
-| COL-3 | Add and remove photos. A photo can belong to several collections. Adding it puts it on top, and its text is shared between them. Removing it from its last one is refused; add it to another first, or delete the photo. |
+| COL-3 | Add and remove photos. A photo can belong to several collections. An existing photo is added at the end, so the first photo stays first. Its text is shared between its collections. Removing it from its last one is refused; add it to another first, or delete the photo. |
 | COL-4 | Reorder photos within a collection by drag and drop, with a keyboard alternative. Photos start in upload order, newest first, and new uploads go on top without disturbing a custom order. The first photo, which opens the collection's page, has a tinted background. Collections are always in alphabetical order; the admin's list puts the featured one first. |
 | COL-5 | Choose a cover photo; the default is the first photo. |
 | COL-6 | Switch a collection between draft and published. |
@@ -208,7 +208,7 @@ docs/               Decision records, runbook, load-test results
 
 `packages/core` defines and validates the fields (`photo.ts`) and the table's keys (`db/table.ts`). A photo moves from `uploading` to `processing`, then to `ready` or `failed`; a failed photo can go back to `processing`. Each change checks the current status, so repeated queue messages are harmless and updates never recreate a deleted photo.
 
-Ranks are strings of digits, highest first. A new item's rank is the time it was added, so the newest comes first; moving an item gives it a rank between its new neighbors, which updates one record (`rank.ts`). A photo and its memberships are created in one transaction, which fails if a chosen collection does not exist. Slug changes and featured-collection rules use transactions.
+Ranks are strings of digits, highest first. A new upload's rank is the time it was added, so the newest comes first; adding an existing photo to a collection gives it a rank just below the last one; moving an item gives it a rank between its new neighbors, which updates one record (`rank.ts`). A photo and its memberships are created in one transaction, which fails if a chosen collection does not exist. Slug changes and featured-collection rules use transactions.
 
 ### Admin API
 
@@ -402,3 +402,4 @@ Context: the project targets senior full-stack roles and expects about 100 visit
 | 2026-12-22 | Tested the image processor live; added admin sign-in with passkeys (D-13) and API authorization |
 | 2026-12-22 | Aimed for a minimum viable product first: added uploads and a minimal admin to create, fill, publish, and feature collections |
 | 2026-12-23 | Removed the photo viewer and shareable photo links (PUB-4, PUB-5, M4-4), which were never asked for; added inline editing and photo ordering to the admin; photos can be added to several collections; collections are now in alphabetical order instead of a custom one |
+| 2026-12-23 | Adding an existing photo to a collection puts it at the end instead of on top; uploads still go on top |

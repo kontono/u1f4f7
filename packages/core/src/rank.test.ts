@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { rankBetween, topRank } from "./rank.ts";
+import { bottomRank, rankBetween, topRank } from "./rank.ts";
 
 test("newer items rank higher", () => {
   const older = topRank(new Date("2026-01-01T00:00:00.000Z"));
@@ -36,6 +36,27 @@ test("there is always room for another move into the same place", () => {
     bottom = lower;
   }
 });
+
+test("items can be added to the bottom again and again", () => {
+  let last = topRank(new Date("2026-01-01T00:00:00.000Z"));
+  const { length } = last;
+  for (let i = 0; i < 5000; i++) {
+    const next = bottomRank(last);
+    expect(next < last).toBe(true);
+    last = next;
+  }
+  // Ranks are part of a key, which has a size limit.
+  expect(last).toHaveLength(length);
+});
+
+test.each(["5", "05", "0000000000000000001", "00000000000000000000001"])(
+  "there is room below %p",
+  (last) => {
+    const rank = bottomRank(last);
+    expect(rank < last).toBe(true);
+    expect(rankBetween(last, rank) > rank).toBe(true);
+  },
+);
 
 test.each([
   ["1", "2"],
