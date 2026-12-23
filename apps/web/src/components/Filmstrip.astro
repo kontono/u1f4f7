@@ -1,0 +1,28 @@
+---
+import type { ReadyPhoto } from "@u1f4f7/core/photo";
+import PhotoTitle from "./PhotoTitle.astro";
+import Picture from "./Picture.astro";
+
+interface Props {
+  photos: ReadyPhoto[];
+  /** Shown on the first photo, when the filmstrip starts the page. */
+  title?: string;
+}
+
+const { photos, title } = Astro.props;
+// Matches the space at the sides in styles.css.
+const sizes = "(min-width: 48rem) 96vw, 100vw";
+---
+
+<div class="filmstrip">
+  {photos.map((photo, i) =>
+    i === 0 && title !== undefined ? (
+      <div class="titled">
+        <Picture photo={photo} sizes={sizes} priority />
+        <PhotoTitle title={title} />
+      </div>
+    ) : (
+      <Picture photo={photo} sizes={sizes} />
+    ),
+  )}
+</div>

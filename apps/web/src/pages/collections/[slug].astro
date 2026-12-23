@@ -1,0 +1,17 @@
+---
+import Filmstrip from "../../components/Filmstrip.astro";
+import Page from "../../layouts/Page.astro";
+import { gallery } from "../../lib/server.ts";
+
+const collection = await gallery.find(Astro.params.slug!);
+if (!collection) return Astro.rewrite("/404");
+const photos = await gallery.photosIn(collection);
+---
+
+<Page title={collection.title}>
+  {photos.length > 0 ? (
+    <Filmstrip photos={photos} title={collection.title} />
+  ) : (
+    <p class="empty">No photos yet.</p>
+  )}
+</Page>

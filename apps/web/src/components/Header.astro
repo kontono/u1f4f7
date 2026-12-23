@@ -1,0 +1,60 @@
+---
+import { SITE_NAME } from "@u1f4f7/core";
+import type { CollectionLink } from "../lib/gallery.ts";
+import Picture from "./Picture.astro";
+
+interface Props {
+  links: CollectionLink[];
+}
+
+const { links } = Astro.props;
+
+/** Photos wider than the 3:2 frame are drawn wider than it, then cropped. */
+const sizes = ({ width, height }: { width: number; height: number }) =>
+  `${Math.ceil(50 * Math.max(1, width / height / 1.5))}vw`;
+---
+
+<header class="header" data-view="thumbnails">
+  <div class="bar">
+    <a class="site-name" href="/">
+      {SITE_NAME}
+    </a>
+    <button class="view-button" type="button">
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path class="icon-list" d="M1 3.5h14M1 8h14M1 12.5h14"></path>
+        <path
+          class="icon-thumbnails"
+          d="M1.5 2.5h5v11h-5zM9.5 2.5h5v11h-5z"
+        ></path>
+      </svg>
+      <span class="view-label">List</span>
+    </button>
+    <button
+      class="menu-button"
+      type="button"
+      aria-expanded="false"
+      aria-controls="collections"
+      aria-label="Show collections"
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M1 8h14"></path>
+        <path d="M1 8h14"></path>
+      </svg>
+    </button>
+  </div>
+  <nav class="panel" id="collections" aria-label="Collections">
+    <ul>
+      {links.map(({ collection, cover }) => (
+        <li>
+          <a href={`/collections/${collection.slug}`}>
+            <span class="thumbnail">
+              {cover && <Picture photo={cover} sizes={sizes(cover)} alt="" />}
+            </span>
+            <span class="name">{collection.title}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+    {links.length === 0 && <p class="empty">No other collections yet.</p>}
+  </nav>
+</header>

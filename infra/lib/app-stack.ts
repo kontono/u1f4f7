@@ -32,6 +32,7 @@ export class AppStack extends Stack {
 
     const site = new PublicSite(this, "PublicSite", {
       artifact: props.artifacts.web,
+      database,
       images: photos.derivatives,
     });
     const api = new Api(this, "Api", {

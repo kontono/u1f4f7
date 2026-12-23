@@ -12,12 +12,14 @@ import {
   failureReasonSchema,
   type ImageInfo,
   imageInfoSchema,
+  isReady,
   type NewPhoto,
   newPhotoSchema,
   type Photo,
   type PhotoDetails,
   photoDetailsSchema,
   photoSchema,
+  type ReadyPhoto,
 } from "../photo.ts";
 import { topRank } from "../rank.ts";
 import { collectionKey, membership, photoKey } from "./keys.ts";
@@ -136,8 +138,28 @@ export class PhotoStore {
   /** Every photo in a collection, in display order. */
   async listInCollection(collectionId: string): Promise<Photo[]> {
     const ids: string[] = [];
+    for await (const page of this.idsInCollection(collectionId)) {
+      ids.push(...page);
+    }
+    return this.getMany(ids);
+  }
+
+  /** The first photo in a collection that is ready to show, if any. */
+  async getCover(collectionId: string): Promise<ReadyPhoto | undefined> {
+    // Usually the very first photo, so read only a few at a time.
+    for await (const ids of this.idsInCollection(collectionId, 5)) {
+      const cover = (await this.getMany(ids)).find(isReady);
+      if (cover) return cover;
+    }
+    return undefined;
+  }
+
+  private async *idsInCollection(
+    collectionId: string,
+    pageSize?: number,
+  ): AsyncGenerator<string[]> {
     const pages = paginateQuery(
-      { client: this.db },
+      { client: this.db, pageSize },
       {
         TableName: this.tableName,
         IndexName: "GSI1",
@@ -147,9 +169,12 @@ export class PhotoStore {
       },
     );
     for await (const { Items = [] } of pages) {
-      ids.push(...Items.map((item) => (item.SK as string).slice(6)));
+      yield Items.map((item) => (item.SK as string).slice(6));
     }
+  }
 
+  /** Keeps the given order, leaving out photos that don't exist. */
+  private async getMany(ids: string[]): Promise<Photo[]> {
     const found = new Map<string, Photo>();
     for (let start = 0; start < ids.length; start += 100) {
       let keys: Record<string, unknown>[] | undefined = ids

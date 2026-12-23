@@ -273,6 +273,23 @@ test("a collection lists its photos in order, and deleting removes them", async 
   expect(await listed(DEFAULT_COLLECTION_ID)).toEqual(ids.slice(0, -1));
 });
 
+test("a collection's cover is its first photo that is ready", async () => {
+  const ids: string[] = [];
+  for (let i = 0; i < 8; i++) {
+    clock += 1000;
+    ids.push((await photos.create(upload)).id);
+  }
+  expect(await photos.getCover(DEFAULT_COLLECTION_ID)).toBeUndefined();
+
+  // The oldest two are last, beyond the first page that is read.
+  for (const id of ids.slice(0, 2)) {
+    await photos.startProcessing(id);
+    await photos.markReady(id, info);
+  }
+  const cover = await photos.getCover(DEFAULT_COLLECTION_ID);
+  expect(cover?.id).toBe(ids[1]!);
+});
+
 test("collections get unique URL names and are listed newest first", async () => {
   const titles = ["Street", "Street!", "📷"];
   const created = [];

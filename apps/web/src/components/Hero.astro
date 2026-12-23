@@ -1,0 +1,25 @@
+---
+import type { ReadyPhoto } from "@u1f4f7/core/photo";
+import PhotoTitle from "./PhotoTitle.astro";
+import Picture from "./Picture.astro";
+
+interface Props {
+  photo: ReadyPhoto;
+  title: string;
+}
+
+const { photo, title } = Astro.props;
+const ratio = photo.width / photo.height;
+---
+
+{/* Starts at least 1.2 times full width, or more if that's needed to fill the screen. */}
+<div class="hero titled">
+  <div class="hero-frame">
+    <Picture
+      photo={photo}
+      sizes={`max(120vw, ${(ratio * 100).toFixed(1)}vh)`}
+      priority
+    />
+  </div>
+  <PhotoTitle title={title} />
+</div>

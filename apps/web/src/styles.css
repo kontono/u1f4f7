@@ -1,0 +1,423 @@
+:root {
+  --background: #0b0b0b;
+  --bar: 3.5rem;
+  --edge: clamp(1rem, 2vw, 1.75rem);
+  --gap: clamp(0.75rem, 1.5vw, 1.5rem);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  color-scheme: dark;
+  color: #fff;
+  background: var(--background);
+  font-family: "Geist Variable", sans-serif;
+  font-weight: 450;
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html.panel-open {
+  overflow: hidden;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Pages */
+
+main {
+  container: page / inline-size;
+  min-height: 100vh;
+  outline: none;
+}
+
+main.leaving {
+  position: fixed;
+  inset: 0 auto auto 0;
+  height: 100dvh;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+picture {
+  display: block;
+}
+
+img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background-position: center;
+  background-size: cover;
+}
+
+.filmstrip {
+  display: grid;
+  gap: var(--gap);
+}
+
+@container page (min-width: 48rem) {
+  .filmstrip {
+    padding-inline: 2cqw;
+  }
+}
+
+/* Starts below the header, except on the home page. */
+main > .filmstrip {
+  padding-top: var(--bar);
+}
+
+/*
+ * The collection's name, at the bottom right of its first photo. It stays at
+ * the bottom of the screen until the photo's own bottom edge scrolls into view.
+ */
+
+.titled {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.titled > * {
+  grid-area: 1 / 1;
+}
+
+.photo-title {
+  position: sticky;
+  bottom: 0;
+  align-self: end;
+  padding: 5rem var(--edge) 1.25rem;
+  /* Just enough for large text to reach 3:1 over a white photo (WCAG). */
+  background: linear-gradient(transparent, rgb(0 0 0 / 45%) 5rem);
+  font-size: clamp(3rem, 10cqw, 9rem);
+  letter-spacing: -0.045em;
+  line-height: 1;
+  overflow-wrap: anywhere;
+  text-align: right;
+  text-wrap: balance;
+  pointer-events: none;
+}
+
+.empty {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  color: rgb(255 255 255 / 65%);
+}
+
+/*
+ * The first photo on the home page. It starts by filling the screen, then
+ * shrinks to full width as the page scrolls. Without support for scroll-driven
+ * animation, it just fills the screen and scrolls away.
+ */
+
+.home {
+  /* The photo's height at full width, and at the start. */
+  --fit: calc(100cqw / var(--ratio));
+  --start: max(100svh, 1.2 * var(--fit));
+  --shrink: calc(var(--start) - var(--fit));
+
+  /* Leaves room to finish shrinking when there are few photos. */
+  min-height: calc(100svh + var(--shrink));
+  timeline-scope: --hero;
+}
+
+.hero {
+  height: var(--start);
+  margin-bottom: var(--gap);
+  overflow: clip;
+}
+
+.hero-frame,
+.hero picture,
+.hero img {
+  height: 100%;
+}
+
+.hero img {
+  object-fit: cover;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) and (timeline-scope: --a) {
+    .hero {
+      view-timeline: --hero block;
+    }
+
+    /*
+     * Sticks for exactly as long as the shrinking takes, so the photo's bottom
+     * edge always meets the end of .hero.
+     */
+    .hero-frame {
+      align-self: start;
+      position: sticky;
+      top: 0;
+      height: var(--fit);
+    }
+
+    .hero img {
+      transform-origin: top;
+      animation: shrink linear both;
+      animation-timeline: --hero;
+      animation-range: exit-crossing 0% exit-crossing var(--shrink);
+    }
+
+    /* The other photos appear as the first one reaches full width. */
+    .home .filmstrip {
+      animation: appear linear both;
+      animation-timeline: --hero;
+      animation-range: exit-crossing 0% exit-crossing var(--shrink);
+    }
+  }
+}
+
+@keyframes shrink {
+  from {
+    /* tan(atan2()) divides two lengths, which calc() can't do everywhere. */
+    transform: scale(tan(atan2(var(--start), var(--fit))));
+  }
+}
+
+@keyframes appear {
+  from,
+  75% {
+    opacity: 0;
+  }
+}
+
+/*
+ * Header. It always covers the whole screen, clipped to the bar until it's
+ * opened, so nothing inside it moves as it expands.
+ */
+
+.header {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: var(--bar) minmax(0, 1fr);
+  background: rgb(12 12 12 / 55%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+  clip-path: inset(0 0 calc(100% - var(--bar)) 0);
+  transition:
+    clip-path 600ms var(--ease),
+    background-color 600ms var(--ease);
+}
+
+.header[data-open] {
+  background: rgb(12 12 12 / 80%);
+  clip-path: inset(0);
+}
+
+.bar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding-inline: var(--edge);
+}
+
+/* The site name and the view button trade places. */
+.site-name,
+.view-button {
+  grid-area: 1 / 1;
+  justify-self: start;
+  transition:
+    opacity 300ms,
+    visibility 300ms;
+}
+
+.site-name {
+  font-weight: 550;
+  text-transform: lowercase;
+}
+
+.view-button {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  height: 2.75rem;
+}
+
+.header:not([data-open]) .view-button,
+.header[data-open] .site-name {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.header svg {
+  width: 1rem;
+  height: 1rem;
+  overflow: visible;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+}
+
+.header[data-view="list"] .icon-list,
+.header[data-view="thumbnails"] .icon-thumbnails {
+  display: none;
+}
+
+.menu-button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-right: -0.875rem;
+}
+
+.menu-button path {
+  transform-origin: center;
+  transition: transform 400ms var(--ease);
+}
+
+.menu-button path:first-child {
+  transform: translateY(-3px);
+}
+
+.menu-button path:last-child {
+  transform: translateY(3px);
+}
+
+.header[data-open] .menu-button path:first-child {
+  transform: rotate(45deg);
+}
+
+.header[data-open] .menu-button path:last-child {
+  transform: rotate(-45deg);
+}
+
+/* Not displayed while closed, so its thumbnails load only when needed. */
+.panel {
+  container: panel / inline-size;
+  display: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--gap) var(--edge) var(--edge);
+  opacity: 0;
+  transition:
+    opacity 400ms,
+    display 600ms allow-discrete;
+}
+
+.header[data-open] .panel {
+  display: block;
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+.panel ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(1rem, 3cqw, 2.5rem) var(--gap);
+  padding: 0;
+  list-style: none;
+}
+
+.panel li a {
+  display: block;
+}
+
+.thumbnail {
+  display: block;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  background: rgb(255 255 255 / 6%);
+}
+
+.thumbnail picture,
+.thumbnail img {
+  height: 100%;
+}
+
+.thumbnail img {
+  object-fit: cover;
+  transition: transform 700ms var(--ease);
+}
+
+.panel a:is(:hover, :active, :focus-visible, [aria-current]) img {
+  transform: scale(1.06);
+}
+
+.name {
+  display: block;
+  margin-top: 0.6rem;
+  font-size: clamp(0.875rem, 1.6cqw, 1.125rem);
+}
+
+.header[data-view="list"] ul {
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+
+.header[data-view="list"] li {
+  border-bottom: 1px solid rgb(255 255 255 / 18%);
+}
+
+.header[data-view="list"] .thumbnail {
+  display: none;
+}
+
+.header[data-view="list"] .name {
+  margin: 0;
+  padding-block: 0.45em;
+  font-size: clamp(1.75rem, 6cqw, 4.5rem);
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  /*
+   * At least 3:1, the WCAG minimum for large text, even where the panel is
+   * lightest: over a white photo it becomes #3d3d3d.
+   */
+  color: #8a8a8a;
+  transition: color 200ms;
+}
+
+.header[data-view="list"]
+  a:is(:hover, :active, :focus-visible, [aria-current])
+  .name {
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header,
+  .header * {
+    transition-duration: 1ms !important;
+  }
+}
