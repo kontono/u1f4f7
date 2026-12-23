@@ -243,21 +243,33 @@ main > .filmstrip {
       animation-range: exit-crossing 0% exit-crossing var(--shrink);
     }
 
-    /*
-     * As the first photo reaches full width, the others appear and the dark
-     * behind them turns white.
-     */
-    .home .filmstrip,
+    /* The other photos appear as the first one reaches full width. */
     .home .filmstrip > * {
-      animation-name: lighten;
+      animation-name: appear;
       animation-timing-function: linear;
       animation-fill-mode: both;
       animation-timeline: --hero;
       animation-range: exit-crossing 0% exit-crossing var(--shrink);
     }
 
-    .home .filmstrip > * {
-      animation-name: appear;
+    /*
+     * The dark behind them turns white more slowly, over the same share of the
+     * screen whatever the first photo's shape.
+     */
+    .home .filmstrip {
+      --from: calc(0.5 * var(--shrink));
+      --to: calc(var(--from) + 40svh);
+
+      animation-name: lighten;
+      animation-timing-function: ease-in-out;
+      animation-fill-mode: both;
+      animation-timeline: --hero;
+      animation-range: exit-crossing var(--from) exit-crossing var(--to);
+    }
+
+    /* Leaves room to finish turning white when there are few photos. */
+    .home:has(.filmstrip > *) {
+      min-height: calc(100lvh + 0.5 * var(--shrink) + 40svh);
     }
   }
 }
@@ -270,15 +282,14 @@ main > .filmstrip {
 }
 
 @keyframes lighten {
-  from,
-  75% {
+  from {
     background-color: var(--background);
   }
 }
 
 @keyframes appear {
   from,
-  75% {
+  50% {
     opacity: 0;
   }
 }
