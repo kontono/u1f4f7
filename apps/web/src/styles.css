@@ -65,19 +65,14 @@ main {
   display: flow-root;
   min-height: 100vh;
   outline: none;
-  /*
-   * Always opaque, so a page can fade in over the one before it. Dark, because
-   * it can show behind the browser's own bars, as in Safari on iOS 26.
-   */
+  /* Can show behind the browser's own bars, as in Safari on iOS 26. */
   background: var(--background);
 }
 
-main.leaving {
-  position: fixed;
-  inset: 0 auto auto 0;
-  height: 100dvh;
-  overflow: hidden;
-  pointer-events: none;
+/* The crossfade between pages, which navigation.ts starts. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 500ms;
 }
 
 picture {
