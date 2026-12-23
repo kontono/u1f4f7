@@ -73,6 +73,11 @@ main:has(.filmstrip) {
   background: var(--wall);
 }
 
+/* Black behind the header at the top, where no photo is under it. */
+main:has(> .filmstrip) {
+  background: linear-gradient(#000 var(--bar), var(--wall) 0);
+}
+
 main.leaving {
   position: fixed;
   inset: 0 auto auto 0;
