@@ -18,6 +18,11 @@ export interface CollectionWithPhotos {
   photos: Photo[];
 }
 
+/** The collections a photo is in. */
+export interface PhotoCollections {
+  collectionIds: string[];
+}
+
 export interface StartedUpload {
   photo: Photo;
   upload: UploadTarget;

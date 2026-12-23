@@ -6,13 +6,18 @@ interface Props {
   photo: ReadyPhoto;
   /** How wide the photo is drawn, so the browser can choose a file (PUB-6). */
   sizes: string;
-  /** Overrides the photo's own description. */
+  /** Overrides the photo's own description, or its title if it has none. */
   alt?: string;
   /** Load right away, ahead of other images. */
   priority?: boolean;
 }
 
-const { photo, sizes, alt = photo.alt, priority = false } = Astro.props;
+const {
+  photo,
+  sizes,
+  alt = photo.alt || photo.title,
+  priority = false,
+} = Astro.props;
 const widths = imageWidths(photo.width);
 const url = (width: number, format: ImageFormat) =>
   `/${imageKey(photo, width, format)}`;

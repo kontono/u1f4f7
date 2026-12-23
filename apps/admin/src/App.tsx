@@ -48,7 +48,7 @@ function SignedIn() {
 }
 
 function Header() {
-  const { email, addPasskey, passkeyRefused, signOut } = useSession();
+  const { email, signOut } = useSession();
   return (
     <header>
       <Link to="/" className="brand">
@@ -57,9 +57,6 @@ function Header() {
       {email && (
         <div className="account">
           <span>{email}</span>
-          <button type="button" className="quiet" onClick={addPasskey}>
-            Add a passkey
-          </button>
           <button
             type="button"
             className="quiet"
@@ -68,12 +65,6 @@ function Header() {
             Sign out
           </button>
         </div>
-      )}
-      {passkeyRefused && (
-        <p role="alert">
-          No passkey was added, because you signed in too long ago. Sign out,
-          sign in again, then add it.
-        </p>
       )}
     </header>
   );

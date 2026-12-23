@@ -6,6 +6,11 @@ import { useApi } from "./api.tsx";
 export function CollectionsPage() {
   const api = useApi();
   const { data, error } = useQuery(api.collections());
+  const isFeatured = ({ id }: { id: string }) => id === data?.featuredId;
+  // They arrive in alphabetical order. Only the featured one moves, to the top.
+  const collections = data?.collections.toSorted(
+    (a, b) => Number(isFeatured(b)) - Number(isFeatured(a)),
+  );
 
   return (
     <>
@@ -14,10 +19,10 @@ export function CollectionsPage() {
       {error && <p role="alert">{error.message}</p>}
       {!data && !error && <p role="status">Loading…</p>}
       <ul className="collections">
-        {data?.collections.map(({ id, title, status }) => (
+        {collections?.map(({ id, title, status }) => (
           <li key={id}>
             <Link to={`/collections/${id}`}>{title}</Link>
-            {id === data.featuredId && <span className="tag">Featured</span>}
+            {isFeatured({ id }) && <span className="tag">Featured</span>}
             <span className="tag">
               {status === "published" ? "Published" : "Draft"}
             </span>

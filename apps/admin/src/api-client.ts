@@ -2,10 +2,12 @@ import { queryOptions } from "@tanstack/react-query";
 import type {
   CollectionList,
   CollectionWithPhotos,
+  PhotoCollections,
   StartedUpload,
 } from "@u1f4f7/core/api";
-import type { Collection } from "@u1f4f7/core/collection";
+import type { Collection, CollectionChanges } from "@u1f4f7/core/collection";
 import type { NewPhoto, Photo, PhotoDetails } from "@u1f4f7/core/photo";
+import type { Move } from "./order.ts";
 
 export type SendRequest = <T>(
   method: string,
@@ -36,12 +38,32 @@ export function createApiClient(send: SendRequest) {
           state.data?.photos.some(isInProgress) ? 3000 : false,
       }),
 
+    photoCollections: (id: string) =>
+      queryOptions({
+        queryKey: ["photos", id, "collections"],
+        queryFn: ({ signal }) =>
+          send<PhotoCollections>("GET", `/photos/${id}/collections`, {
+            signal,
+          }),
+      }),
+
     // To save data, call these from `useMutation`.
     createCollection: (title: string) =>
       send<Collection>("POST", "/collections", { body: { title } }),
 
-    setCollectionStatus: (id: string, status: Collection["status"]) =>
-      send<Collection>("PATCH", `/collections/${id}`, { body: { status } }),
+    updateCollection: (id: string, changes: CollectionChanges) =>
+      send<Collection>("PATCH", `/collections/${id}`, { body: changes }),
+
+    addToCollection: (id: string, photoId: string) =>
+      send<void>("POST", `/collections/${id}/photos`, { body: { photoId } }),
+
+    takeOut: (id: string, photoId: string) =>
+      send<void>("DELETE", `/collections/${id}/photos/${photoId}`),
+
+    movePhoto: (collectionId: string, { photoId, afterId }: Move) =>
+      send<void>("PUT", `/collections/${collectionId}/photos/${photoId}`, {
+        body: { afterId },
+      }),
 
     featureCollection: (id: string) =>
       send<void>("PUT", `/settings/featured/${id}`),

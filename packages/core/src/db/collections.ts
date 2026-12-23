@@ -5,6 +5,8 @@ import {
 } from "@aws-sdk/lib-dynamodb";
 import {
   type Collection,
+  type CollectionChanges,
+  collectionChangesSchema,
   collectionSchema,
   DEFAULT_COLLECTION_ID,
   type NewCollection,
@@ -22,7 +24,13 @@ export class FeaturedCollectionError extends Error {
 
 const LIST = "COLLECTIONS";
 
-/** Reads and writes collections. Editing and ordering them is M3-4. */
+// Ignores capitals and accents, and puts “Day 2” before “Day 10”.
+const alphabetical = new Intl.Collator("en", {
+  numeric: true,
+  sensitivity: "base",
+});
+
+/** Reads and writes collections. */
 export class CollectionStore {
   constructor(
     private readonly db: DynamoDBDocumentClient,
@@ -41,7 +49,7 @@ export class CollectionStore {
     return Item && collectionSchema.parse(Item);
   }
 
-  /** All collections, newest first. */
+  /** All collections, in alphabetical order (COL-4). */
   async list(): Promise<Collection[]> {
     const collections: Collection[] = [];
     const pages = paginateQuery(
@@ -57,7 +65,7 @@ export class CollectionStore {
     for await (const { Items = [] } of pages) {
       collections.push(...Items.map((item) => collectionSchema.parse(item)));
     }
-    return collections;
+    return collections.sort((a, b) => alphabetical.compare(a.title, b.title));
   }
 
   /** Creates a draft. Its URL name comes from its title (COL-2). */
@@ -85,25 +93,34 @@ export class CollectionStore {
   }
 
   /**
-   * Publishes or unpublishes a collection. Returns undefined if it doesn't
-   * exist, and throws FeaturedCollectionError if it is featured (COL-7).
+   * Renames, publishes, or unpublishes a collection. A new title doesn't
+   * change the slug, so links keep working (COL-2). Returns undefined if the
+   * collection doesn't exist, and throws FeaturedCollectionError when
+   * unpublishing the featured one (COL-7).
    */
-  async setStatus(
+  async update(
     id: string,
-    status: Collection["status"],
+    changes: CollectionChanges,
   ): Promise<Collection | undefined> {
+    const set = Object.entries(collectionChangesSchema.parse(changes)).filter(
+      ([, value]) => value !== undefined,
+    );
     const updated = await transact(this.db, [
       {
         Update: {
           TableName: this.tableName,
           Key: collectionKey(id),
-          UpdateExpression: "SET #status = :status",
+          UpdateExpression: `SET ${set.map(([name]) => `#${name} = :${name}`).join(", ")}`,
           ConditionExpression: "attribute_exists(PK)",
-          ExpressionAttributeNames: { "#status": "status" },
-          ExpressionAttributeValues: { ":status": status },
+          ExpressionAttributeNames: Object.fromEntries(
+            set.map(([name]) => [`#${name}`, name]),
+          ),
+          ExpressionAttributeValues: Object.fromEntries(
+            set.map(([name, value]) => [`:${name}`, value]),
+          ),
         },
       },
-      ...(status === "draft"
+      ...(changes.status === "draft"
         ? [
             {
               ConditionCheck: {

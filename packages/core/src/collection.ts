@@ -17,7 +17,22 @@ const status = z.enum(["draft", "published"]);
 export const newCollectionSchema = z.strictObject({ title });
 export type NewCollection = z.infer<typeof newCollectionSchema>;
 
-export const collectionStatusSchema = z.strictObject({ status });
+/** What an admin can change. Fields left out stay as they are. */
+export const collectionChangesSchema = z
+  .strictObject({ title, status })
+  .partial()
+  .refine((changes) => Object.values(changes).some((v) => v !== undefined), {
+    error: "Provide a title or a status.",
+  });
+export type CollectionChanges = z.infer<typeof collectionChangesSchema>;
+
+/** Which photo to add to a collection. */
+export const addedPhotoSchema = z.strictObject({ photoId: z.uuid() });
+
+/** Where to move a photo: right after another one, or null for the top. */
+export const photoPositionSchema = z.strictObject({
+  afterId: z.uuid().nullable(),
+});
 
 export const collectionSchema = z.object({
   id: collectionIdSchema,

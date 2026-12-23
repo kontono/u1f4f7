@@ -4,22 +4,17 @@
  */
 import { DeleteTableCommand } from "@aws-sdk/client-dynamodb";
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import {
-  DeleteCommand,
-  GetCommand,
-  QueryCommand,
-  UpdateCommand,
-} from "@aws-sdk/lib-dynamodb";
+import { DeleteCommand, GetCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
 import { DEFAULT_COLLECTION_ID } from "../src/collection.ts";
 import {
   CollectionNotFoundError,
   CollectionStore,
   FeaturedCollectionError,
   InvalidCursorError,
+  LastCollectionError,
   PhotoStore,
 } from "../src/db/index.ts";
 import type { ImageInfo, NewPhoto } from "../src/photo.ts";
-import { rankBetween } from "../src/rank.ts";
 import { createLocalDb, createLocalTable } from "../src/db/local.ts";
 
 const file = { fileName: "beach.jpg", contentType: "image/jpeg" } as const;
@@ -115,17 +110,10 @@ test("a collection starts newest first and can be reordered", async () => {
   expect(before.map(({ id }) => id)).toEqual([third, second, first]);
 
   // Move the oldest photo between the other two, changing only its record.
-  const rank = rankBetween(before[0]!.rank, before[1]!.rank);
-  await table.db.send(
-    new UpdateCommand({
-      TableName: table.tableName,
-      Key: { PK: `COL#${DEFAULT_COLLECTION_ID}`, SK: `PHOTO#${first}` },
-      UpdateExpression: "SET #rank = :rank, GSI1SK = :sort",
-      ExpressionAttributeNames: { "#rank": "rank" },
-      ExpressionAttributeValues: { ":rank": rank, ":sort": `${rank}#${first}` },
-    }),
-  );
-  expect((await inOrder()).map(({ id }) => id)).toEqual([third, first, second]);
+  expect(await photos.move(DEFAULT_COLLECTION_ID, first, third)).toBe(true);
+  const after = await inOrder();
+  expect(after.map(({ id }) => id)).toEqual([third, first, second]);
+  expect([after[0], after[2]]).toEqual([before[0], before[1]]);
 
   // A later upload goes on top and leaves the custom order alone.
   const fourth = await create();
@@ -135,6 +123,83 @@ test("a collection starts newest first and can be reordered", async () => {
     first,
     second,
   ]);
+});
+
+test("a photo can move to the top, the bottom, or after any other", async () => {
+  const ids: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    clock += 1000;
+    ids.unshift((await photos.create(upload)).id);
+  }
+  const [a, b, c, d] = ids as [string, string, string, string];
+  const move = (id: string, afterId: string | null) => {
+    clock += 1000;
+    return photos.move(DEFAULT_COLLECTION_ID, id, afterId);
+  };
+  const listed = async () =>
+    (await photos.listInCollection(DEFAULT_COLLECTION_ID)).map(({ id }) => id);
+
+  await move(c, null);
+  expect(await listed()).toEqual([c, a, b, d]);
+  await move(c, d);
+  expect(await listed()).toEqual([a, b, d, c]);
+  // Staying in place is fine too.
+  await move(b, a);
+  expect(await listed()).toEqual([a, b, d, c]);
+  // The public site picks covers through the index, which must agree.
+  expect((await inOrder()).map(({ id }) => id)).toEqual([a, b, d, c]);
+
+  expect(await move(missing, a)).toBe(false);
+  expect(await move(a, missing)).toBe(false);
+  expect(await move(a, a)).toBe(false);
+  expect(await listed()).toEqual([a, b, d, c]);
+});
+
+test("a photo can be in several collections, but never in none", async () => {
+  const street = await collections.create({ title: "Street" });
+  const all = [DEFAULT_COLLECTION_ID, street.id];
+  const { id } = await photos.create(upload);
+  clock += 1000;
+  const newer = await photos.create({ ...file, collectionIds: [street.id] });
+  const inStreet = async () =>
+    (await photos.listInCollection(street.id)).map((photo) => photo.id);
+  expect(await photos.collectionsWith(id, all)).toEqual([
+    DEFAULT_COLLECTION_ID,
+  ]);
+
+  // It goes on top, even though it was uploaded first. Again changes nothing.
+  clock += 1000;
+  expect(await photos.addToCollection(id, street.id)).toBe(true);
+  expect(await photos.addToCollection(id, street.id)).toBe(true);
+  expect(await inStreet()).toEqual([id, newer.id]);
+  expect(await photos.collectionsWith(id, all)).toEqual(all);
+
+  await photos.removeFromCollection(id, DEFAULT_COLLECTION_ID);
+  await photos.removeFromCollection(id, DEFAULT_COLLECTION_ID);
+  expect(await photos.collectionsWith(id, all)).toEqual([street.id]);
+  await expect(photos.removeFromCollection(id, street.id)).rejects.toThrow(
+    LastCollectionError,
+  );
+  expect(await inStreet()).toEqual([id, newer.id]);
+
+  expect(await photos.addToCollection(id, missing)).toBe(false);
+  expect(await photos.addToCollection(missing, street.id)).toBe(false);
+  expect(await inStreet()).toEqual([id, newer.id]);
+});
+
+test("removing a photo from both its collections at once keeps one", async () => {
+  const { id: other } = await collections.create({ title: "Other" });
+  const all = [DEFAULT_COLLECTION_ID, other];
+  const { id } = await photos.create({ ...file, collectionIds: all });
+
+  const results = await Promise.allSettled(
+    all.map((collectionId) => photos.removeFromCollection(id, collectionId)),
+  );
+  expect(results.map(({ status }) => status).sort()).toEqual([
+    "fulfilled",
+    "rejected",
+  ]);
+  expect(await photos.collectionsWith(id, all)).toHaveLength(1);
 });
 
 test("a new photo can be read back", async () => {
@@ -290,7 +355,7 @@ test("a collection's cover is its first photo that is ready", async () => {
   expect(cover?.id).toBe(ids[1]!);
 });
 
-test("collections get unique URL names and are listed newest first", async () => {
+test("collections get unique URL names", async () => {
   const titles = ["Street", "Street!", "📷"];
   const created = [];
   for (const title of titles) {
@@ -302,12 +367,35 @@ test("collections get unique URL names and are listed newest first", async () =>
   expect(first).toMatchObject({ slug: "street", status: "draft" });
   expect(second!.slug).toMatch(/^street-[0-9a-f]{8}$/);
   expect(emoji!.slug).toMatch(/^[0-9a-f]{8}$/);
+});
+
+test("collections are listed in alphabetical order", async () => {
+  for (const title of ["Day 10", "tokyo", "Zürich", "Day 2", "Élan", "Fog"]) {
+    await collections.create({ title });
+  }
+  const { id } = await collections.create({ title: "Aardvark" });
+  await collections.update(id, { title: "Snow" });
+
   expect((await collections.list()).map(({ title }) => title)).toEqual([
-    "📷",
-    "Street!",
-    "Street",
+    "Day 2",
+    "Day 10",
+    "Élan",
+    "Fog",
+    "Snow",
+    "tokyo",
     "Untitled",
+    "Zürich",
   ]);
+});
+
+test("renaming a collection changes only its title", async () => {
+  const street = await collections.create({ title: "Street" });
+  const renamed = await collections.update(street.id, { title: " Tokyo " });
+
+  expect(renamed).toEqual({ ...street, title: "Tokyo" });
+  await expect(collections.update(street.id, { title: " " })).rejects.toThrow();
+  expect(await collections.get(street.id)).toEqual(renamed);
+  expect(await collections.update(missing, { title: "X" })).toBeUndefined();
 });
 
 test("only a published collection can be featured, and it stays published", async () => {
@@ -318,18 +406,22 @@ test("only a published collection can be featured, and it stays published", asyn
     FeaturedCollectionError,
   );
 
-  expect((await collections.setStatus(one.id, "published"))?.status).toBe(
-    "published",
-  );
+  expect(
+    (await collections.update(one.id, { status: "published" }))?.status,
+  ).toBe("published");
   await collections.setFeatured(one.id);
   expect(await collections.getFeaturedId()).toBe(one.id);
-  await expect(collections.setStatus(one.id, "draft")).rejects.toThrow(
+  await expect(collections.update(one.id, { status: "draft" })).rejects.toThrow(
     FeaturedCollectionError,
   );
   expect((await collections.get(one.id))?.status).toBe("published");
 
-  await collections.setStatus(two.id, "published");
+  await collections.update(two.id, { status: "published" });
   await collections.setFeatured(two.id);
-  expect((await collections.setStatus(one.id, "draft"))?.status).toBe("draft");
-  expect(await collections.setStatus(missing, "published")).toBeUndefined();
+  expect((await collections.update(one.id, { status: "draft" }))?.status).toBe(
+    "draft",
+  );
+  expect(
+    await collections.update(missing, { status: "published" }),
+  ).toBeUndefined();
 });

@@ -1,17 +1,21 @@
 import type {
   CollectionList,
   CollectionWithPhotos,
+  PhotoCollections,
   StartedUpload,
 } from "@u1f4f7/core/api";
 import {
-  collectionStatusSchema,
+  addedPhotoSchema,
   type Collection,
+  collectionChangesSchema,
   newCollectionSchema,
+  photoPositionSchema,
 } from "@u1f4f7/core/collection";
 import {
   CollectionNotFoundError,
   type CollectionStore,
   FeaturedCollectionError,
+  LastCollectionError,
   type PhotoStore,
 } from "@u1f4f7/core/db";
 import {
@@ -48,7 +52,10 @@ export function createApp({ photos, collections, files }: Dependencies) {
     if (error instanceof HTTPException) {
       return c.json({ message: error.message }, error.status);
     }
-    if (error instanceof FeaturedCollectionError) {
+    if (
+      error instanceof FeaturedCollectionError ||
+      error instanceof LastCollectionError
+    ) {
       return c.json({ message: error.message }, 409);
     }
     if (error instanceof CollectionNotFoundError) {
@@ -98,10 +105,37 @@ export function createApp({ photos, collections, files }: Dependencies) {
   });
 
   app.patch("/collections/:id", async (c) => {
-    const { status } = await readBody(c, collectionStatusSchema);
-    const collection = await collections.setStatus(c.req.param("id"), status);
+    const changes = await readBody(c, collectionChangesSchema);
+    const collection = await collections.update(c.req.param("id"), changes);
     if (!collection) throw notFound("collection");
     return c.json<Collection>(collection);
+  });
+
+  app.post("/collections/:id/photos", async (c) => {
+    const { photoId } = await readBody(c, addedPhotoSchema);
+    if (!(await photos.addToCollection(photoId, c.req.param("id")))) {
+      throw new HTTPException(404, {
+        message: "This photo or collection doesn't exist.",
+      });
+    }
+    return c.body(null, 204);
+  });
+
+  app.delete("/collections/:id/photos/:photoId", async (c) => {
+    const { id, photoId } = c.req.param();
+    await photos.removeFromCollection(photoId, id);
+    return c.body(null, 204);
+  });
+
+  app.put("/collections/:id/photos/:photoId", async (c) => {
+    const { afterId } = await readBody(c, photoPositionSchema);
+    const { id, photoId } = c.req.param();
+    if (!(await photos.move(id, photoId, afterId))) {
+      throw new HTTPException(404, {
+        message: "This photo is no longer in the collection.",
+      });
+    }
+    return c.body(null, 204);
   });
 
   app.put("/settings/featured/:id", async (c) => {
@@ -113,6 +147,14 @@ export function createApp({ photos, collections, files }: Dependencies) {
     const photo = await photos.create(await readBody(c, newPhotoSchema));
     const upload = await files.createUpload(photo);
     return c.json<StartedUpload>({ photo, upload }, 201);
+  });
+
+  app.get("/photos/:id/collections", async (c) => {
+    const id = c.req.param("id");
+    const all = (await collections.list()).map((collection) => collection.id);
+    return c.json<PhotoCollections>({
+      collectionIds: await photos.collectionsWith(id, all),
+    });
   });
 
   app.patch("/photos/:id", async (c) => {

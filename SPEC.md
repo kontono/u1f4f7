@@ -47,10 +47,8 @@ Requirement IDs are referenced by the tracker, commits, and pull requests.
 | ID | Requirement |
 |---|---|
 | PUB-1 | The home page shows the photos of the one collection designated as featured. Its first photo fills the screen, then shrinks to full width on scrolling. |
-| PUB-2 | A header that is always visible expands into a full-screen panel listing published collections in the order set by the admin, except the one on the home page, as thumbnails or as text. |
+| PUB-2 | A header that is always visible expands into a full-screen panel listing published collections in alphabetical order, except the one on the home page, as thumbnails or as text. |
 | PUB-3 | Each collection has a page at `/collections/{slug}` with its photos in the admin's order, in one full-width column. |
-| PUB-4 | Selecting a photo opens a larger view with next/previous controls, supporting keyboard and touch. |
-| PUB-5 | Each photo within a collection has a shareable URL, `/collections/{slug}/{photoId}`, with a social preview image. |
 | PUB-6 | Browsers receive an appropriately sized image in the best format they support. Space is reserved before load so the layout does not shift. |
 | PUB-7 | Draft collections, and photos that belong only to drafts, never appear in public pages. Unknown and draft URLs both return 404. |
 | PUB-8 | If no featured collection is set, the home page shows a simple empty state, and every published collection is in the navigation. |
@@ -70,7 +68,7 @@ Requirement IDs are referenced by the tracker, commits, and pull requests.
 | PHO-1 | Upload multiple JPEG, PNG, or TIFF files at once, up to 50 MB each, into one or more chosen collections, with progress per file. "Untitled" is preselected. |
 | PHO-2 | Each photo shows its status: `uploading`, `processing`, `ready`, or `failed`. |
 | PHO-3 | A failed photo shows a readable reason and can be retried without uploading again. |
-| PHO-4 | Edit a photo's title, caption, and alt text. The UI flags photos with no alt text. |
+| PHO-4 | Edit a photo's name and caption by clicking them, and its alt text the same way. The name starts as the file name. The UI shows which photos have no alt text; the public site uses their name instead, if they were given one. |
 | PHO-5 | Deleting a photo asks for confirmation, then removes it from every collection and deletes its files. |
 | PHO-6 | Browse all photos across collections, most recently uploaded first. |
 
@@ -79,9 +77,9 @@ Requirement IDs are referenced by the tracker, commits, and pull requests.
 | ID | Requirement |
 |---|---|
 | COL-1 | Create, rename, describe, and delete collections. Deleting a collection does not delete its photos; any that were only in it move to "Untitled". |
-| COL-2 | Slugs are generated from the title, are editable, and are unique. |
-| COL-3 | Add and remove photos. A photo can belong to several collections. Removing it from its last one is refused; move or delete the photo instead. |
-| COL-4 | Reorder photos within a collection, and collections within the navigation, by drag and drop, with a keyboard alternative. Photos start in upload order, newest first, and new uploads go on top without disturbing a custom order. |
+| COL-2 | Slugs are generated from the title, are editable, and are unique. Renaming a collection keeps its slug, so links to it still work. |
+| COL-3 | Add and remove photos. A photo can belong to several collections. Adding it puts it on top, and its text is shared between them. Removing it from its last one is refused; add it to another first, or delete the photo. |
+| COL-4 | Reorder photos within a collection by drag and drop, with a keyboard alternative. Photos start in upload order, newest first, and new uploads go on top without disturbing a custom order. The first photo, which opens the collection's page, has a tinted background. Collections are always in alphabetical order; the admin's list puts the featured one first. |
 | COL-5 | Choose a cover photo; the default is the first photo. |
 | COL-6 | Switch a collection between draft and published. |
 | COL-7 | Designate one published collection as featured. It cannot be unpublished or deleted until another is chosen. |
@@ -203,7 +201,7 @@ docs/               Decision records, runbook, load-test results
 | Access pattern | How |
 |---|---|
 | Collection by slug | Slug claim, then collection |
-| Collections in navigation order | GSI1: `COLLECTIONS`, sorted by rank |
+| All collections | GSI1: `COLLECTIONS`, then sorted by title in code |
 | Photos in a collection, in order | GSI1: `COL#{id}`, highest rank first, then batch get photos |
 | All photos, newest first | GSI1: `PHOTOS`, sorted by creation time |
 | Collections containing a photo | GSI2: `PHOTO#{id}`, set only on memberships |
@@ -222,14 +220,16 @@ All routes require a valid admin token. Inputs are validated with shared schemas
 | `GET /api/photos` | List photos |
 | `GET /api/photos/{id}` | Get one photo, including status |
 | `PATCH /api/photos/{id}` | Edit title, caption, alt text |
+| `GET /api/photos/{id}/collections` | List the collections a photo is in |
 | `POST /api/photos/{id}/retry` | Reprocess a failed photo |
 | `DELETE /api/photos/{id}` | Delete a photo |
 | `GET /api/collections` | List collections, including drafts |
 | `POST /api/collections` | Create a collection |
 | `GET /api/collections/{id}` | Get a collection and its photos |
-| `PATCH /api/collections/{id}` | Edit details, status, cover, or position |
+| `PATCH /api/collections/{id}` | Edit details, status, or cover |
 | `DELETE /api/collections/{id}` | Delete a collection |
-| `PUT /api/collections/{id}/photos/{photoId}` | Add or reposition a photo |
+| `POST /api/collections/{id}/photos` | Add a photo to the collection |
+| `PUT /api/collections/{id}/photos/{photoId}` | Move a photo to follow another (`afterId`) or to the top |
 | `DELETE /api/collections/{id}/photos/{photoId}` | Remove a photo |
 | `PUT /api/settings/featured/{collectionId}` | Set the featured collection |
 
@@ -325,16 +325,15 @@ flowchart LR
 
 ### M3: Admin
 - [~] M3-1 Admin shell and sign-in
-- [~] M3-2 Upload screen with progress and status (PHO-1 to PHO-3). Uploads into one collection at a time; choosing several and retrying a failed photo come later.
-- [~] M3-3 Photo library, editing, and deletion (PHO-4 to PHO-6). Alt text and deletion are done; titles, captions, and the library come later.
-- [~] M3-4 Collections API (COL-1 to COL-7). Creating, publishing, and featuring are done.
-- [~] M3-5 Collection management and reordering screens (COL-1 to COL-7). Creating, publishing, and featuring are done.
+- [~] M3-2 Upload screen with progress and status (PHO-1 to PHO-3). Uploads into one collection at a time; more can be chosen afterwards. Retrying a failed photo comes later.
+- [~] M3-3 Photo library, editing, and deletion (PHO-4 to PHO-6). Names, captions, alt text, and deletion are done; the library comes later.
+- [~] M3-4 Collections API (COL-1 to COL-7). Creating, renaming, publishing, featuring, and choosing and reordering photos are done.
+- [~] M3-5 Collection management and reordering screens (COL-1 to COL-7). Creating, renaming, publishing, featuring, and choosing and reordering photos are done.
 
 ### M4: Public site
 - [x] M4-1 Visual design: layout, typography, and photo grid
 - [x] M4-2 Home page and navigation (PUB-1, PUB-2, PUB-8)
 - [x] M4-3 Collection pages and responsive images (PUB-3, PUB-6, PUB-7)
-- [ ] M4-4 Photo viewer and shareable URLs (PUB-4, PUB-5)
 - [~] M4-5 Edge caching and invalidation (COL-8). Pages are cached for 60 seconds; longer caching with invalidation comes later.
 - [ ] M4-6 Sitemap, metadata, and accessibility pass
 - [ ] M4-7 End-to-end test suite in the pipeline
@@ -402,3 +401,4 @@ Context: the project targets senior full-stack roles and expects about 100 visit
 | 2026-12-22 | Added the image processor; found the account's Lambda limit is 10; chose AVIF and JPEG without WebP (D-12) |
 | 2026-12-22 | Tested the image processor live; added admin sign-in with passkeys (D-13) and API authorization |
 | 2026-12-22 | Aimed for a minimum viable product first: added uploads and a minimal admin to create, fill, publish, and feature collections |
+| 2026-12-23 | Removed the photo viewer and shareable photo links (PUB-4, PUB-5, M4-4), which were never asked for; added inline editing and photo ordering to the admin; photos can be added to several collections; collections are now in alphabetical order instead of a custom one |

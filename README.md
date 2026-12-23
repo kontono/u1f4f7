@@ -45,10 +45,16 @@ There is no public sign-up. Create an account with administrator credentials, us
 aws cognito-idp admin-create-user --user-pool-id <UserPoolId> --username <email> --user-attributes Name=email,Value=<email> Name=email_verified,Value=true
 ```
 
-Cognito emails a temporary password. After the first sign-in, choose **Add a passkey**, sign out, and sign in with the passkey to check that it works. Then replace the password with a random one, so that only the passkey works:
+Cognito emails a temporary password. After the first sign-in, open this link in the same browser to add a passkey. The `signInUrl` and `clientId` are in `<admin URL>/config.json`:
+
+```text
+<signInUrl>/passkeys/add?client_id=<clientId>&redirect_uri=<admin URL>/auth/passkey-added
+```
+
+Then sign out, and sign in with the passkey to check that it works. After that, replace the password with a random one, so that only the passkey works:
 
 ```bash
 aws cognito-idp admin-set-user-password --user-pool-id <UserPoolId> --username <email> --password "$(openssl rand -base64 48)aA1." --permanent
 ```
 
-If the passkey is ever lost, use the same command to set a known password, sign in, and add a new passkey.
+If the passkey is ever lost, use the same command to set a known password, sign in, and add a new passkey the same way.
