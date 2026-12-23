@@ -1,5 +1,7 @@
 :root {
   --background: #0b0b0b;
+  /* Behind the photos: a soft gallery white, less glaring than pure white. */
+  --wall: #f4f1ea;
   --bar: 3.5rem;
   --edge: clamp(1rem, 2vw, 1.75rem);
   --gap: clamp(0.75rem, 1.5vw, 1.5rem);
@@ -62,6 +64,13 @@ main {
   container: page / inline-size;
   min-height: 100vh;
   outline: none;
+  /* Always opaque, so a page can fade in over the one before it. */
+  background: var(--background);
+}
+
+/* Photos are shown on a soft white; everything else stays dark. */
+main:has(.filmstrip) {
+  background: var(--wall);
 }
 
 main.leaving {
@@ -229,7 +238,7 @@ main > .filmstrip {
   height: 100dvh;
   display: grid;
   grid-template-rows: var(--bar) minmax(0, 1fr);
-  background: rgb(12 12 12 / 55%);
+  background: rgb(12 12 12 / 75%);
   -webkit-backdrop-filter: blur(24px) saturate(160%);
   backdrop-filter: blur(24px) saturate(160%);
   clip-path: inset(0 0 calc(100% - var(--bar)) 0);
@@ -239,7 +248,7 @@ main > .filmstrip {
 }
 
 .header[data-open] {
-  background: rgb(12 12 12 / 80%);
+  background: rgb(12 12 12 / 85%);
   clip-path: inset(0);
 }
 
@@ -403,7 +412,7 @@ main > .filmstrip {
   line-height: 1.1;
   /*
    * At least 3:1, the WCAG minimum for large text, even where the panel is
-   * lightest: over a white photo it becomes #3d3d3d.
+   * lightest: over white it becomes #303030.
    */
   color: #8a8a8a;
   transition: color 200ms;

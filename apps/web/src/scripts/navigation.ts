@@ -5,7 +5,7 @@
  */
 import { markCurrentPage, setPanelOpen } from "./header.ts";
 
-const FADE = { duration: 500, easing: "ease", fill: "both" } as const;
+const FADE = { duration: 500, easing: "ease" } as const;
 
 async function loadPage(url: string, signal: AbortSignal): Promise<Document> {
   const response = await fetch(url, { signal });
@@ -15,14 +15,14 @@ async function loadPage(url: string, signal: AbortSignal): Promise<Document> {
   return new DOMParser().parseFromString(await response.text(), "text/html");
 }
 
-/** Puts the new page in place, with the old one fading out in front of it. */
+/** Puts the new page in place, fading in over the old one. */
 function showPage(page: Document, scroll: () => void) {
   const old = document.querySelector<HTMLElement>("main:not(.leaving)")!;
   const next = document.adoptNode(page.querySelector("main")!);
   const { scrollY } = window;
   const width = `${old.clientWidth}px`;
 
-  old.before(next);
+  old.after(next);
   // The old page becomes its own scroll area, so it looks exactly as it did.
   old.classList.add("leaving");
   old.style.width = width;
@@ -34,9 +34,9 @@ function showPage(page: Document, scroll: () => void) {
   scroll();
   next.focus({ preventScroll: true });
 
-  next.animate({ opacity: [0, 1] }, { ...FADE, fill: "none" });
-  void old
-    .animate({ opacity: [1, 0] }, FADE)
+  // The old page stays solid underneath, so the screen never dims in between.
+  void next
+    .animate({ opacity: [0, 1] }, FADE)
     .finished.finally(() => old.remove());
 }
 
