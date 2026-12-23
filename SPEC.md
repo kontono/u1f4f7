@@ -53,7 +53,7 @@ Requirement IDs are referenced by the tracker, commits, and pull requests.
 | PUB-5 | Each photo within a collection has a shareable URL, `/collections/{slug}/{photoId}`, with a social preview image. |
 | PUB-6 | Browsers receive an appropriately sized image in the best format they support. Space is reserved before load so the layout does not shift. |
 | PUB-7 | Draft collections, and photos that belong only to drafts, never appear in public pages. Unknown and draft URLs both return 404. |
-| PUB-8 | If no featured collection is set, the home page shows the first published collection. If none exist, it shows a simple empty state. |
+| PUB-8 | If no featured collection is set, the home page shows a simple empty state, and every published collection is in the navigation. |
 
 ### Admin: access
 

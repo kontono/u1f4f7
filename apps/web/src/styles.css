@@ -205,14 +205,22 @@ main > .filmstrip {
 
     .hero img {
       transform-origin: top;
-      animation: shrink linear both;
+      /*
+       * Not the animation shorthand: the build would merge the timeline into
+       * it, which browsers reject.
+       */
+      animation-name: shrink;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
       animation-timeline: --hero;
       animation-range: exit-crossing 0% exit-crossing var(--shrink);
     }
 
     /* The other photos appear as the first one reaches full width. */
     .home .filmstrip {
-      animation: appear linear both;
+      animation-name: appear;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
       animation-timeline: --hero;
       animation-range: exit-crossing 0% exit-crossing var(--shrink);
     }

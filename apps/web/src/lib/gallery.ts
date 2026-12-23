@@ -31,7 +31,7 @@ export class Gallery {
     );
   }
 
-  /** The featured collection, or else the first one (PUB-1, PUB-8). */
+  /** The featured collection, if one is chosen (PUB-1, PUB-8). */
   async home(): Promise<Collection | undefined> {
     return (await this.split()).home;
   }
@@ -49,7 +49,7 @@ export class Gallery {
       this.published(),
       this.collections.getFeaturedId(),
     ]);
-    const home = published.find(({ id }) => id === featuredId) ?? published[0];
+    const home = published.find(({ id }) => id === featuredId);
     return { home, others: published.filter((c) => c !== home) };
   }
 
