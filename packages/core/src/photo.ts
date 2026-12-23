@@ -81,3 +81,10 @@ export const photoSchema = z.discriminatedUnion("status", [
   }),
 ]);
 export type Photo = z.infer<typeof photoSchema>;
+
+/** A photo whose resized files exist, so it can be shown. */
+export type ReadyPhoto = Extract<Photo, { status: "ready" }>;
+
+export function isReady(photo: Photo): photo is ReadyPhoto {
+  return photo.status === "ready";
+}

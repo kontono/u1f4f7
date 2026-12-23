@@ -1,0 +1,39 @@
+---
+import "@fontsource-variable/geist";
+import "../styles.css";
+import { SITE_NAME } from "@u1f4f7/core";
+import Header from "../components/Header.astro";
+import { gallery } from "../lib/server.ts";
+
+interface Props {
+  /** The page's name. Left out on the home page. */
+  title?: string;
+}
+
+const { title } = Astro.props;
+const links = await gallery.links();
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b0b0b" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>{title ? `${title} · ${SITE_NAME}` : SITE_NAME}</title>
+  </head>
+  <body>
+    <Header links={links} />
+    <main tabindex="-1" aria-labelledby="page-title">
+      <h1 class="visually-hidden" id="page-title">
+        {title ?? SITE_NAME}
+      </h1>
+      <slot />
+    </main>
+    <script>
+      import "../scripts/header.ts";
+      import "../scripts/navigation.ts";
+    </script>
+  </body>
+</html>

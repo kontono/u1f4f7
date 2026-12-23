@@ -46,9 +46,9 @@ Requirement IDs are referenced by the tracker, commits, and pull requests.
 
 | ID | Requirement |
 |---|---|
-| PUB-1 | The home page shows the photos of the one collection designated as featured. |
-| PUB-2 | Navigation lists all published collections in the order set by the admin. |
-| PUB-3 | Each collection has a page at `/collections/{slug}` with its title, optional description, and photos in the admin's order. |
+| PUB-1 | The home page shows the photos of the one collection designated as featured. Its first photo fills the screen, then shrinks to full width on scrolling. |
+| PUB-2 | A header that is always visible expands into a full-screen panel listing published collections in the order set by the admin, except the one on the home page, as thumbnails or as text. |
+| PUB-3 | Each collection has a page at `/collections/{slug}` with its photos in the admin's order, in one full-width column. |
 | PUB-4 | Selecting a photo opens a larger view with next/previous controls, supporting keyboard and touch. |
 | PUB-5 | Each photo within a collection has a shareable URL, `/collections/{slug}/{photoId}`, with a social preview image. |
 | PUB-6 | Browsers receive an appropriately sized image in the best format they support. Space is reserved before load so the layout does not shift. |
@@ -294,7 +294,7 @@ flowchart LR
 | M1 | A trivial app deploys through the full pipeline | In progress |
 | M2 | An uploaded photo is processed automatically | In progress |
 | M3 | Photos and collections can be managed | In progress |
-| M4 | The public site is live | Not started |
+| M4 | The public site is live | In progress |
 | M5 | Reliability and scale are proven | Not started |
 | M6 | The project is ready to show employers | Not started |
 
@@ -319,7 +319,7 @@ flowchart LR
 - [x] M2-1 Table, buckets, queue, and dead-letter queue
 - [x] M2-2 Photo domain model and data access
 - [x] M2-3 Cognito and API authorization (AUTH-1 to AUTH-3)
-- [~] M2-4 Upload endpoint with presigned POST (PHO-1)
+- [x] M2-4 Upload endpoint with presigned POST (PHO-1)
 - [x] M2-5 Image processor (IMG-1 to IMG-7)
 - [ ] M2-6 Failure handling, retry, and expiry of abandoned uploads (PHO-3). Until then, a failed or abandoned photo can be deleted and uploaded again.
 
@@ -331,11 +331,11 @@ flowchart LR
 - [~] M3-5 Collection management and reordering screens (COL-1 to COL-7). Creating, publishing, and featuring are done.
 
 ### M4: Public site
-- [ ] M4-1 Visual design: layout, typography, and photo grid
-- [ ] M4-2 Home page and navigation (PUB-1, PUB-2, PUB-8)
-- [ ] M4-3 Collection pages and responsive images (PUB-3, PUB-6, PUB-7)
+- [x] M4-1 Visual design: layout, typography, and photo grid
+- [x] M4-2 Home page and navigation (PUB-1, PUB-2, PUB-8)
+- [x] M4-3 Collection pages and responsive images (PUB-3, PUB-6, PUB-7)
 - [ ] M4-4 Photo viewer and shareable URLs (PUB-4, PUB-5)
-- [ ] M4-5 Edge caching and invalidation (COL-8)
+- [~] M4-5 Edge caching and invalidation (COL-8). Pages are cached for 60 seconds; longer caching with invalidation comes later.
 - [ ] M4-6 Sitemap, metadata, and accessibility pass
 - [ ] M4-7 End-to-end test suite in the pipeline
 

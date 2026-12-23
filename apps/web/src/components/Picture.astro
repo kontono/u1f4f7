@@ -1,0 +1,37 @@
+---
+import { type ImageFormat, imageKey, imageWidths } from "@u1f4f7/core/image";
+import type { ReadyPhoto } from "@u1f4f7/core/photo";
+
+interface Props {
+  photo: ReadyPhoto;
+  /** How wide the photo is drawn, so the browser can choose a file (PUB-6). */
+  sizes: string;
+  /** Overrides the photo's own description. */
+  alt?: string;
+  /** Load right away, ahead of other images. */
+  priority?: boolean;
+}
+
+const { photo, sizes, alt = photo.alt, priority = false } = Astro.props;
+const widths = imageWidths(photo.width);
+const url = (width: number, format: ImageFormat) =>
+  `/${imageKey(photo, width, format)}`;
+const srcset = (format: ImageFormat) =>
+  widths.map((width) => `${url(width, format)} ${width}w`).join(", ");
+---
+
+<picture>
+  <source type="image/avif" srcset={srcset("avif")} sizes={sizes} />
+  <img
+    src={url(widths.find((width) => width >= 1200) ?? widths.at(-1)!, "jpeg")}
+    srcset={srcset("jpeg")}
+    sizes={sizes}
+    width={photo.width}
+    height={photo.height}
+    alt={alt}
+    loading={priority ? "eager" : "lazy"}
+    fetchpriority={priority ? "high" : "auto"}
+    decoding="async"
+    style={`background-image: url("${photo.placeholder}")`}
+  />
+</picture>

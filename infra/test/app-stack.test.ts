@@ -192,6 +192,21 @@ test("the site's Lambda can only be reached through CloudFront", () => {
   }
 });
 
+test("the public site can read the database but not change it", () => {
+  const policies = template.findResources("AWS::IAM::Policy");
+  const [site] = Object.entries(policies)
+    .filter(([id]) => id.startsWith("PublicSiteServer"))
+    .map(([, policy]) => policy);
+  const actions = site!.Properties.PolicyDocument.Statement.flatMap(
+    ({ Action }: { Action: string | string[] }) => Action,
+  ).filter((action: string) => action.startsWith("dynamodb:"));
+  expect(actions.sort()).toEqual([
+    "dynamodb:BatchGetItem",
+    "dynamodb:GetItem",
+    "dynamodb:Query",
+  ]);
+});
+
 test("every API route except the health check requires signing in", () => {
   const routes = Object.values(
     template.findResources("AWS::ApiGatewayV2::Route"),

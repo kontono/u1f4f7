@@ -1,20 +1,20 @@
 ---
-import { SITE_NAME } from "@u1f4f7/core";
+import Filmstrip from "../components/Filmstrip.astro";
+import Hero from "../components/Hero.astro";
+import Page from "../layouts/Page.astro";
+import { gallery } from "../lib/server.ts";
+
+const collection = await gallery.home();
+const [first, ...rest] = collection ? await gallery.photosIn(collection) : [];
 ---
 
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <title>{SITE_NAME}</title>
-  </head>
-  <body>
-    <main>
-      <h1>
-        <span aria-hidden="true">📷</span> {SITE_NAME}
-      </h1>
-    </main>
-  </body>
-</html>
+<Page>
+  {collection && first ? (
+    <div class="home" style={`--ratio: ${first.width / first.height}`}>
+      <Hero photo={first} title={collection.title} />
+      <Filmstrip photos={rest} />
+    </div>
+  ) : (
+    <p class="empty">No photos yet.</p>
+  )}
+</Page>

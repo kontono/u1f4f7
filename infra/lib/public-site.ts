@@ -28,6 +28,7 @@ import {
 } from "aws-cdk-lib/aws-s3-deployment";
 import type { IBucket } from "aws-cdk-lib/aws-s3";
 import { Construct } from "constructs";
+import type { Database } from "./database.ts";
 import { NodeFunction } from "./node-function.ts";
 import { StaticBucket } from "./static-bucket.ts";
 
@@ -41,7 +42,7 @@ export class PublicSite extends Construct {
   constructor(
     scope: Construct,
     id: string,
-    props: { artifact: string; images: IBucket },
+    props: { artifact: string; database: Database; images: IBucket },
   ) {
     super(scope, id);
 
@@ -60,8 +61,16 @@ export class PublicSite extends Construct {
         AWS_LWA_PORT: "8080",
         HOST: "127.0.0.1",
         PORT: "8080",
+        TABLE_NAME: props.database.tableName,
       },
     });
+    // Visitors can never cause a write, even through a bug in the site.
+    props.database.grant(
+      server,
+      "dynamodb:BatchGetItem",
+      "dynamodb:GetItem",
+      "dynamodb:Query",
+    );
     const serverUrl = server.addFunctionUrl({
       authType: FunctionUrlAuthType.AWS_IAM,
     });
