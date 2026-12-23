@@ -158,20 +158,20 @@ test("a photo can move to the top, the bottom, or after any other", async () => 
 test("a photo can be in several collections, but never in none", async () => {
   const street = await collections.create({ title: "Street" });
   const all = [DEFAULT_COLLECTION_ID, street.id];
-  const { id } = await photos.create(upload);
+  const older = await photos.create({ ...file, collectionIds: [street.id] });
   clock += 1000;
-  const newer = await photos.create({ ...file, collectionIds: [street.id] });
+  const { id } = await photos.create(upload);
   const inStreet = async () =>
     (await photos.listInCollection(street.id)).map((photo) => photo.id);
   expect(await photos.collectionsWith(id, all)).toEqual([
     DEFAULT_COLLECTION_ID,
   ]);
 
-  // It goes on top, even though it was uploaded first. Again changes nothing.
+  // It goes last, even though it's the newest. Again changes nothing.
   clock += 1000;
   expect(await photos.addToCollection(id, street.id)).toBe(true);
   expect(await photos.addToCollection(id, street.id)).toBe(true);
-  expect(await inStreet()).toEqual([id, newer.id]);
+  expect(await inStreet()).toEqual([older.id, id]);
   expect(await photos.collectionsWith(id, all)).toEqual(all);
 
   await photos.removeFromCollection(id, DEFAULT_COLLECTION_ID);
@@ -180,11 +180,35 @@ test("a photo can be in several collections, but never in none", async () => {
   await expect(photos.removeFromCollection(id, street.id)).rejects.toThrow(
     LastCollectionError,
   );
-  expect(await inStreet()).toEqual([id, newer.id]);
+  expect(await inStreet()).toEqual([older.id, id]);
 
   expect(await photos.addToCollection(id, missing)).toBe(false);
   expect(await photos.addToCollection(missing, street.id)).toBe(false);
-  expect(await inStreet()).toEqual([id, newer.id]);
+  expect(await inStreet()).toEqual([older.id, id]);
+});
+
+test("photos added at the same time go last and can be reordered", async () => {
+  const street = await collections.create({ title: "Street" });
+  const ids: string[] = [];
+  for (let i = 0; i < 3; i++) ids.push((await photos.create(upload)).id);
+  const inStreet = async () =>
+    (await photos.listInCollection(street.id)).map(({ id }) => id);
+
+  // The first photo in an empty collection.
+  expect(await photos.addToCollection(ids[0]!, street.id)).toBe(true);
+  await Promise.all(
+    ids.slice(1).map((id) => photos.addToCollection(id, street.id)),
+  );
+  const [first, second, third] = await inStreet();
+  expect(first).toBe(ids[0]!);
+
+  await photos.move(street.id, first!, second!);
+  expect(await inStreet()).toEqual([second!, first!, third!]);
+
+  // An upload still goes on top.
+  clock += 1000;
+  const { id } = await photos.create({ ...file, collectionIds: [street.id] });
+  expect(await inStreet()).toEqual([id, second!, first!, third!]);
 });
 
 test("removing a photo from both its collections at once keeps one", async () => {

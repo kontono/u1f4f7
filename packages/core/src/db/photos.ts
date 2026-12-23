@@ -21,7 +21,7 @@ import {
   photoSchema,
   type ReadyPhoto,
 } from "../photo.ts";
-import { rankBetween, topRank } from "../rank.ts";
+import { bottomRank, rankBetween, topRank } from "../rank.ts";
 import { collectionKey, membership, membershipKey, photoKey } from "./keys.ts";
 import { transact } from "./transaction.ts";
 
@@ -158,11 +158,13 @@ export class PhotoStore {
   }
 
   /**
-   * Adds a photo to the top of a collection. Does nothing if it's already
-   * there. Returns false if the photo or the collection doesn't exist.
+   * Adds an existing photo to the end of a collection, so that the first photo
+   * stays first (COL-3). Does nothing if it's already there. Returns false if the photo or the collection doesn't exist.
    */
   async addToCollection(id: string, collectionId: string): Promise<boolean> {
     const TableName = this.tableName;
+    const last = (await this.members(collectionId)).at(-1);
+    const rank = last ? bottomRank(last.rank) : topRank(this.now());
     const added = await transact(this.db, [
       {
         ConditionCheck: {
@@ -174,7 +176,7 @@ export class PhotoStore {
       {
         Put: {
           TableName,
-          Item: membership(collectionId, id, topRank(this.now())),
+          Item: membership(collectionId, id, rank),
           ConditionExpression: "attribute_not_exists(PK)",
         },
       },
