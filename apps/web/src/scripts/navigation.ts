@@ -5,8 +5,6 @@
  */
 import { markCurrentPage, setPanelOpen } from "./header.ts";
 
-const FADE = { duration: 500, easing: "ease" } as const;
-
 async function loadPage(url: string, signal: AbortSignal): Promise<Document> {
   const response = await fetch(url, { signal });
   if (!response.headers.get("content-type")?.startsWith("text/html")) {
@@ -15,29 +13,27 @@ async function loadPage(url: string, signal: AbortSignal): Promise<Document> {
   return new DOMParser().parseFromString(await response.text(), "text/html");
 }
 
-/** Puts the new page in place, fading in over the old one. */
-function showPage(page: Document, scroll: () => void) {
-  const old = document.querySelector<HTMLElement>("main:not(.leaving)")!;
-  const next = document.adoptNode(page.querySelector("main")!);
-  const { scrollY } = window;
-  const width = `${old.clientWidth}px`;
+/** Crossfades to the new page. Without browser support, just switches to it. */
+async function showPage(page: Document) {
+  const update = () => {
+    setPanelOpen(false);
+    document
+      .querySelector("main")!
+      .replaceWith(document.adoptNode(page.querySelector("main")!));
+    document.title = page.title;
+    markCurrentPage();
+    window.scrollTo(0, 0);
+    document.querySelector("main")!.focus({ preventScroll: true });
+  };
 
-  old.after(next);
-  // The old page becomes its own scroll area, so it looks exactly as it did.
-  old.classList.add("leaving");
-  old.style.width = width;
-  old.inert = true;
-  old.scrollTop = scrollY;
-
-  document.title = page.title;
-  markCurrentPage();
-  scroll();
-  next.focus({ preventScroll: true });
-
-  // The old page stays solid underneath, so the screen never dims in between.
-  void next
-    .animate({ opacity: [0, 1] }, FADE)
-    .finished.finally(() => old.remove());
+  if (!("startViewTransition" in document)) {
+    update();
+    return;
+  }
+  const transition = document.startViewTransition(update);
+  // The browser may skip the animation, such as in a background tab.
+  transition.ready.catch(() => {});
+  await transition.updateCallbackDone;
 }
 
 if ("navigation" in window) {
@@ -54,15 +50,21 @@ if ("navigation" in window) {
       return;
     }
 
-    setPanelOpen(false);
-    const samePage = url.pathname === location.pathname;
+    if (url.pathname === location.pathname) {
+      setPanelOpen(false);
+      event.intercept({ focusReset: "manual" });
+      return;
+    }
+
     event.intercept({
       focusReset: "manual",
+      // Every page opens at the top, even when going back. Browsers restore the
+      // scroll position too late, after the crossfade has started.
+      scroll: "manual",
       async handler() {
-        if (samePage) return;
         try {
           const page = await loadPage(url.href, event.signal);
-          showPage(page, () => event.scroll());
+          await showPage(page);
         } catch (error) {
           if (event.signal.aborted) return;
           console.error(error);
