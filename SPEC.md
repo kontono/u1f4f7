@@ -17,7 +17,7 @@ If the code and this document disagree, one of them is a bug.
 
 1. A fast, minimal public site that puts the photographs first.
 2. A CMS that makes publishing a set of photos take minutes, with no developer involved.
-3. A credible demonstration of planning, infrastructure as code, CI/CD, and scalable AWS design, with **measured evidence** for every scalability claim.
+3. A scalable AWS design, built with infrastructure as code and CI/CD, with **measured evidence** for every scalability claim.
 4. Low running cost while traffic is low.
 
 ### Naming
@@ -30,7 +30,7 @@ The name is the Unicode code point for the camera emoji 📷 (`U+1F4F7`). Displa
 |---|---|
 | Visitor | Browse photos quickly on any device, without an account |
 | Admin (site owner) | Upload, organize, and publish photos |
-| Reviewer (employer) | Understand the architecture and its trade-offs from the repo |
+| Reviewer | Understand the architecture and its trade-offs from the repo |
 
 ### Out of scope for v1
 
@@ -237,7 +237,7 @@ All routes require a valid admin token. Inputs are validated with shared schemas
 
 ## 5. Quality targets
 
-These are targets, not results. Record measurements in `docs/` and quote only measured numbers on a resume.
+These are targets, not results. Record measurements in `docs/` and quote only measured numbers.
 
 | Area | Target | Verified by |
 |---|---|---|
@@ -296,7 +296,7 @@ flowchart LR
 | M3 | Photos and collections can be managed | In progress |
 | M4 | The public site is live | In progress |
 | M5 | Reliability and scale are proven | Not started |
-| M6 | The project is ready to show employers | Not started |
+| M6 | The project is documented and presented | Not started |
 
 ### M0: Foundations
 - [x] M0-1 Review and approve this specification
@@ -345,11 +345,11 @@ flowchart LR
 - [ ] M5-4 Load tests, with results written up
 - [ ] M5-5 Rehearsed backup restore, documented in a runbook
 
-### M6: Portfolio
-- [ ] M6-1 README with architecture diagram, trade-offs, and screenshots
+### M6: Presentation
+- [x] M6-1 README with architecture diagram, trade-offs, and screenshots
 - [ ] M6-2 Decision records for the major choices
 - [ ] M6-3 Short demo video of the admin area, since it is not publicly accessible
-- [ ] M6-4 Resume bullets using measured results
+- [ ] M6-4 Summary of measured results
 
 ### Later ideas
 - Visitor-facing camera details, automatic alt-text suggestions, scheduled publishing, private client galleries, preview environments per pull request, web application firewall
@@ -362,13 +362,13 @@ flowchart LR
 
 | ID | Decision | Alternative | Trade-off accepted | Date |
 |---|---|---|---|---|
-| D-1 | Serverless | Containers on ECS Fargate | Cold starts and AWS coupling, in exchange for scaling with little idle cost. Does not demonstrate container orchestration. | 2026-12-21 |
+| D-1 | Serverless | Containers on ECS Fargate | Cold starts and AWS coupling, in exchange for scaling with little idle cost. | 2026-12-21 |
 | D-5 | AWS CDK | Terraform | AWS only, in exchange for TypeScript throughout. | 2026-12-21 |
 | D-2 | DynamoDB | Aurora PostgreSQL | Less flexible queries, in exchange for simpler scaling and operations. | 2026-12-21 |
 | D-3 | Astro site plus separate React admin | One Next.js app | Two front ends, in exchange for a very light public site and isolation of admin code. | 2026-12-21 |
 | D-4 | Generate image sizes on upload | Resize on request | More storage, in exchange for predictable delivery and a simpler read path. | 2026-12-21 |
 | D-6 | Single region with global CDN | Multi-region | A regional outage affects uncached pages and the admin area. | 2026-12-21 |
-| D-7 | Compose AWS services directly with CDK | AWS Amplify (Gen 3) | More infrastructure to build and own, in exchange for control over caching, queues, and rollback, which this project exists to demonstrate. | 2026-12-21 |
+| D-7 | Compose AWS services directly with CDK | AWS Amplify (Gen 3) | More infrastructure to build and own, in exchange for control over caching, queues, and rollback. | 2026-12-21 |
 | D-8 | Bun as the toolchain | pnpm with Node.js, Vite, and Vitest | Newer tool with less AWS documentation, in exchange for one fast toolchain. Lambda itself runs Node.js (D-11). | 2026-12-21 |
 | D-9 | One AWS account and one deployed environment | Separate staging and production accounts | No production-like rehearsal before release, in exchange for simplicity suited to one operator. Mitigated by pull request checks, canary releases, and rollback. | 2026-12-21 |
 | D-10 | Region `us-east-1` | A region nearer the admin | Slightly slower admin requests from elsewhere, in exchange for keeping CloudFront certificates and everything else in one region. | 2026-12-21 |
@@ -376,7 +376,7 @@ flowchart LR
 | D-12 | AVIF and JPEG images only | Also WebP | Browsers that support WebP but not AVIF get larger JPEG files, in exchange for a third fewer files. Sizes can be regenerated from originals if this changes. | 2026-12-22 |
 | D-13 | Passkeys for admin sign-in | Password with an authenticator app | Disabling the password is a manual step for each account, in exchange for sign-in that resists phishing and needs no codes. | 2026-12-22 |
 
-Context: the project targets senior full-stack roles and expects about 100 visitors a month. Low idle cost matters, and container and Terraform experience will be shown elsewhere.
+Context: the site expects about 100 visitors a month, so low idle cost matters.
 
 ### Open questions
 
@@ -403,3 +403,4 @@ Context: the project targets senior full-stack roles and expects about 100 visit
 | 2026-12-23 | Removed the photo viewer and shareable photo links (PUB-4, PUB-5, M4-4), which were never asked for; added inline editing and photo ordering to the admin; photos can be added to several collections; collections are now in alphabetical order instead of a custom one |
 | 2026-12-23 | Adding an existing photo to a collection puts it at the end instead of on top; uploads still go on top |
 | 2026-12-23 | Connected the domain `1f4f7.com` (M0-7), with the admin at `admin.1f4f7.com`; closed Q-1 |
+| 2026-12-23 | Rewrote the README with a screenshot, features, architecture, and steps for deploying another instance (M6-1) |
