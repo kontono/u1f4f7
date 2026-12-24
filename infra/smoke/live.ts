@@ -37,6 +37,18 @@ test(
 );
 
 test(
+  "www redirects to the main address",
+  async () => {
+    const address = new URL("/collections/any", site);
+    address.hostname = `www.${address.hostname}`;
+    const response = await fetch(address, { redirect: "manual" });
+    expect(response.status).toBe(301);
+    expect(response.headers.get("location")).toBe(`${site}/collections/any`);
+  },
+  options,
+);
+
+test(
   "static files load",
   async () => {
     const response = await fetch(`${site}/favicon.svg`);

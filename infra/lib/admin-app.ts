@@ -1,4 +1,5 @@
 import { Duration, Stack } from "aws-cdk-lib";
+import type { ICertificate } from "aws-cdk-lib/aws-certificatemanager";
 import {
   AllowedMethods,
   CachePolicy,
@@ -44,7 +45,13 @@ export class AdminApp extends Construct {
   constructor(
     scope: Construct,
     id: string,
-    props: { artifact: string; apiDomain: string; images: IBucket },
+    props: {
+      artifact: string;
+      domainName: string;
+      certificate: ICertificate;
+      apiDomain: string;
+      images: IBucket;
+    },
   ) {
     super(scope, id);
 
@@ -52,6 +59,8 @@ export class AdminApp extends Construct {
 
     const distribution = new Distribution(this, "Cdn", {
       comment: `${Stack.of(this).stackName} admin`,
+      domainNames: [props.domainName],
+      certificate: props.certificate,
       httpVersion: HttpVersion.HTTP2_AND_3,
       priceClass: PriceClass.PRICE_CLASS_100,
       defaultBehavior: {
@@ -116,7 +125,7 @@ export class AdminApp extends Construct {
     this.files = files;
     this.distribution = distribution;
     this.page = page;
-    this.url = `https://${distribution.distributionDomainName}`;
+    this.url = `https://${props.domainName}`;
   }
 
   /**
