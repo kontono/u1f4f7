@@ -1,4 +1,5 @@
 import { Duration, Stack } from "aws-cdk-lib";
+import type { ICertificate } from "aws-cdk-lib/aws-certificatemanager";
 import {
   AllowedMethods,
   CacheCookieBehavior,
@@ -6,6 +7,10 @@ import {
   CacheHeaderBehavior,
   CacheQueryStringBehavior,
   Distribution,
+  Function,
+  FunctionCode,
+  FunctionEventType,
+  FunctionRuntime,
   HttpVersion,
   OriginRequestPolicy,
   PriceClass,
@@ -35,6 +40,20 @@ import { StaticBucket } from "./static-bucket.ts";
 /** AWS-published layer that lets a normal web server run on Lambda (v1.1.0). */
 const WEB_ADAPTER_LAYER = "753240598075:layer:LambdaAdapterLayerArm64:30";
 
+/** Sends www visitors to the same page on the main address. */
+export const WWW_REDIRECT = `
+function handler(event) {
+  var request = event.request;
+  var host = request.headers.host.value;
+  if (host.indexOf("www.") !== 0) return request;
+  return {
+    statusCode: 301,
+    statusDescription: "Moved Permanently",
+    headers: { location: { value: "https://" + host.slice(4) + request.uri } },
+  };
+}
+`;
+
 /** The Astro site: rendered by Lambda, cached and served by CloudFront. */
 export class PublicSite extends Construct {
   readonly url: string;
@@ -42,7 +61,13 @@ export class PublicSite extends Construct {
   constructor(
     scope: Construct,
     id: string,
-    props: { artifact: string; database: Database; images: IBucket },
+    props: {
+      artifact: string;
+      domainName: string;
+      certificate: ICertificate;
+      database: Database;
+      images: IBucket;
+    },
   ) {
     super(scope, id);
 
@@ -86,6 +111,8 @@ export class PublicSite extends Construct {
 
     const distribution = new Distribution(this, "Cdn", {
       comment: `${Stack.of(this).stackName} public site`,
+      domainNames: [props.domainName, `www.${props.domainName}`],
+      certificate: props.certificate,
       httpVersion: HttpVersion.HTTP2_AND_3,
       priceClass: PriceClass.PRICE_CLASS_100,
       defaultBehavior: {
@@ -106,6 +133,15 @@ export class PublicSite extends Construct {
         }),
         originRequestPolicy: OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
         responseHeadersPolicy: ResponseHeadersPolicy.SECURITY_HEADERS,
+        functionAssociations: [
+          {
+            eventType: FunctionEventType.VIEWER_REQUEST,
+            function: new Function(this, "WwwRedirect", {
+              runtime: FunctionRuntime.JS_2_0,
+              code: FunctionCode.fromInline(WWW_REDIRECT),
+            }),
+          },
+        ],
       },
       additionalBehaviors: {
         "/_astro/*": assetBehavior,
@@ -127,6 +163,6 @@ export class PublicSite extends Construct {
     // Clear cached pages only after the new server is live.
     deployment.node.addDependency(server);
 
-    this.url = `https://${distribution.distributionDomainName}`;
+    this.url = `https://${props.domainName}`;
   }
 }

@@ -305,7 +305,7 @@ flowchart LR
 - [~] M0-4 Set up the AWS account, admin access with MFA, and budget alerts
 - [~] M0-5 Check Lambda concurrency quotas and request increases. The limit is 10 for the whole account, so the image processor is capped at 4. Raise the cap once the quota increases.
 - [ ] M0-6 Validate the monthly cost estimate
-- [ ] M0-7 Register the domain and set up DNS
+- [x] M0-7 Register the domain and set up DNS
 
 ### M1: Walking skeleton
 - [x] M1-1 CDK app with per-environment configuration
@@ -382,7 +382,6 @@ Context: the project targets senior full-stack roles and expects about 100 visit
 
 | ID | Question | Needed by |
 |---|---|---|
-| Q-1 | What is the domain? | M0-7 |
 | Q-3 | Should v1 include an About or Contact page? | M4-1 |
 
 ### Change log
@@ -403,3 +402,4 @@ Context: the project targets senior full-stack roles and expects about 100 visit
 | 2026-12-22 | Aimed for a minimum viable product first: added uploads and a minimal admin to create, fill, publish, and feature collections |
 | 2026-12-23 | Removed the photo viewer and shareable photo links (PUB-4, PUB-5, M4-4), which were never asked for; added inline editing and photo ordering to the admin; photos can be added to several collections; collections are now in alphabetical order instead of a custom one |
 | 2026-12-23 | Adding an existing photo to a collection puts it at the end instead of on top; uploads still go on top |
+| 2026-12-23 | Connected the domain `1f4f7.com` (M0-7), with the admin at `admin.1f4f7.com`; closed Q-1 |

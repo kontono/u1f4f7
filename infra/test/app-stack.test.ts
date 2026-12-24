@@ -6,6 +6,7 @@ import { App } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import { SPA_ROUTING } from "../lib/admin-app.ts";
 import { AppStack } from "../lib/app-stack.ts";
+import { WWW_REDIRECT } from "../lib/public-site.ts";
 
 let template: Template;
 
@@ -19,6 +20,7 @@ beforeAll(() => {
   };
   const stack = new AppStack(new App(), "test", {
     env: { account: "123456789012", region: "us-east-1" },
+    domain: { name: "example.com", certificateId: "test-certificate" },
     artifacts: {
       web: artifact("web"),
       admin: artifact("admin"),
@@ -120,7 +122,7 @@ test("browsers can only upload from the admin site", () => {
 
   expect(rules).toHaveLength(1);
   expect(rules[0]).toMatchObject([{ AllowedMethods: ["POST"] }]);
-  expect(JSON.stringify(rules[0][0].AllowedOrigins)).toContain("AdminAppCdn");
+  expect(rules[0][0].AllowedOrigins).toEqual(["https://admin.example.com"]);
 });
 
 test("photo processing can't use up the account's Lambda capacity", () => {
@@ -246,6 +248,46 @@ test("only invited admins can sign in, with a verified passkey", () => {
     PreventUserExistenceErrors: "ENABLED",
   });
   template.resourceCountIs("AWS::Cognito::ManagedLoginBranding", 1);
+});
+
+test("each site has its own address, and sign-in returns to the admin", () => {
+  for (const Aliases of [
+    ["example.com", "www.example.com"],
+    ["admin.example.com"],
+  ]) {
+    template.hasResourceProperties("AWS::CloudFront::Distribution", {
+      DistributionConfig: {
+        Aliases,
+        ViewerCertificate: { MinimumProtocolVersion: "TLSv1.2_2021" },
+      },
+    });
+  }
+  template.hasResourceProperties("AWS::Cognito::UserPoolClient", {
+    CallbackURLs: [
+      "https://admin.example.com/auth/callback",
+      "https://admin.example.com/auth/passkey-added",
+    ],
+    LogoutURLs: ["https://admin.example.com"],
+  });
+});
+
+test("www visitors are sent to the main address", () => {
+  const handler = new Function(`${WWW_REDIRECT}; return handler;`)() as (
+    event: unknown,
+  ) => unknown;
+  const request = (host: string) => ({
+    uri: "/collections/iceland",
+    headers: { host: { value: host } },
+  });
+
+  expect(handler({ request: request("www.example.com") })).toMatchObject({
+    statusCode: 301,
+    headers: {
+      location: { value: "https://example.com/collections/iceland" },
+    },
+  });
+  const main = request("example.com");
+  expect(handler({ request: main })).toBe(main);
 });
 
 test("the API is throttled", () => {

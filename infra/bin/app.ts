@@ -13,6 +13,12 @@ const env = { account: process.env.CDK_DEFAULT_ACCOUNT, region: "us-east-1" };
 const site = new AppStack(app, `u1f4f7-${environment}`, {
   description: `1F4F7 photography site and CMS (${environment})`,
   env,
+  // The DNS records are in Cloudflare; the README lists them. The certificate
+  // was requested by hand, because it needs one of those records first.
+  domain: {
+    name: "1f4f7.com",
+    certificateId: "32579933-2554-4e34-b7af-8162f5f9f719",
+  },
   artifacts: {
     web: join(root, "apps/web/dist"),
     admin: join(root, "apps/admin/dist"),

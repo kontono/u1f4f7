@@ -37,6 +37,18 @@ bun run --cwd infra deploy:github
 
 Save the `DeployRoleArn` that the last command prints as a GitHub Actions secret named `AWS_DEPLOY_ROLE_ARN`. To deploy by hand, run `bun run build`, `bun run --cwd infra deploy`, then `bun run smoke`.
 
+### Domain
+
+The site is at [1f4f7.com](https://1f4f7.com) and the admin at `admin.1f4f7.com`. Their DNS records are in Cloudflare, all set to "DNS only" so that CloudFront is the only cache:
+
+| CNAME                    | Points to                                        |
+| ------------------------ | ------------------------------------------------ |
+| `@` and `www`            | The public site's CloudFront address             |
+| `admin`                  | The admin's CloudFront address                   |
+| The certificate's record | AWS, which also uses it to renew the certificate |
+
+To use another domain, request a certificate for it and its subdomains in `us-east-1`, add these records, and change `domain` in `infra/bin/app.ts`.
+
 ### Admin accounts
 
 There is no public sign-up. Create an account with administrator credentials, using the `UserPoolId` that a deployment prints:

@@ -1,4 +1,5 @@
 import { CfnOutput, Stack, type StackProps } from "aws-cdk-lib";
+import { Certificate } from "aws-cdk-lib/aws-certificatemanager";
 import type { Construct } from "constructs";
 import { AdminApp } from "./admin-app.ts";
 import { Api } from "./api.ts";
@@ -9,6 +10,12 @@ import { PhotoStorage } from "./photo-storage.ts";
 import { PublicSite } from "./public-site.ts";
 
 export interface AppStackProps extends StackProps {
+  readonly domain: {
+    /** The public site's address. The admin is at `admin.` before it. */
+    readonly name: string;
+    /** The end of the certificate's ARN, which leaves out the account number. */
+    readonly certificateId: string;
+  };
   /** Directories holding the built output of each app. */
   readonly artifacts: {
     readonly web: string;
@@ -22,6 +29,17 @@ export class AppStack extends Stack {
   constructor(scope: Construct, id: string, props: AppStackProps) {
     super(scope, id, props);
 
+    const { name: domainName, certificateId } = props.domain;
+    const certificate = Certificate.fromCertificateArn(
+      this,
+      "Certificate",
+      this.formatArn({
+        service: "acm",
+        resource: "certificate",
+        resourceName: certificateId,
+      }),
+    );
+
     const database = new Database(this, "Database");
     const photos = new PhotoStorage(this, "Photos");
     new ImageProcessor(this, "ImageProcessor", {
@@ -32,6 +50,8 @@ export class AppStack extends Stack {
 
     const site = new PublicSite(this, "PublicSite", {
       artifact: props.artifacts.web,
+      domainName,
+      certificate,
       database,
       images: photos.derivatives,
     });
@@ -42,6 +62,8 @@ export class AppStack extends Stack {
     });
     const admin = new AdminApp(this, "AdminApp", {
       artifact: props.artifacts.admin,
+      domainName: `admin.${domainName}`,
+      certificate,
       apiDomain: api.domain,
       images: photos.derivatives,
     });
